@@ -67,6 +67,7 @@ namespace FozzysModChecker
             if (painted)
                 foreach (var s in contested)
                     if (s.Sign != null && s.Sign.sharedMaterial != s.After[0]) s.Sign.sharedMaterials = s.After;
+            TickInvite();
             float now = Time.unscaledTime;
             if (now < nextCheck) return;
             nextCheck = now + 0.5f;
@@ -155,12 +156,64 @@ namespace FozzysModChecker
             }
             if (oldTitle != null) title.transform.position = oldTitle.transform.position - oldTitle.transform.forward * 0.012f;
             if (oldBody != null) body.transform.position = oldBody.transform.position - oldBody.transform.forward * 0.012f;
-            string invite = Plugin.Discord.Value.Trim();
+            PlaceInvite();
             string say = "Thank you for using fozzys mod checker!\n\nIf you want to support me, you can support me by joining the Discord."
-                + (invite.Length > 0 ? "\n\n" + Clean.Text(invite, 40) : "") + "\n\nWe are not liable for any of your bans. If you get banned with this, it's your fault."
+                + "\n\n" + Clean.Text(Plugin.Invite, 40) + "\n\nWe are not liable for any of your bans. If you get banned with this, it's your fault."
                 + (Checker.Instance != null && Checker.Instance.Counter.Line.Length > 0 ? "\n\n" + Checker.Instance.Counter.Line : "");
             if (body.text != say) body.text = say;
             if (!title.gameObject.activeSelf) { title.gameObject.SetActive(true); body.gameObject.SetActive(true); }
+        }
+
+        const float InviteW = 0.26f, InviteH = 0.13f, InviteDepth = 0.02f;
+        Block invite;
+        TextMeshPro inviteText;
+        Vector3 inviteHome;
+        float invitePush;
+        readonly bool[] inviteReady = new bool[2];
+#if SELFTEST
+        public Vector3? TestTip;
+        public Transform Invite { get { return invite == null ? null : invite.T; } }
+#endif
+
+        void PlaceInvite()
+        {
+            if (invite == null || invite.T == null)
+            {
+                invite = Ui.Themed(null, "FozzyBoardDiscord", InviteW, InviteH, InviteDepth, 0.014f, Ui.Tone.Accent);
+                UnityEngine.Object.DontDestroyOnLoad(invite.T.gameObject);
+                inviteText = Ui.Text(invite.T, "Text", 0.4f, new Vector2(InviteW - 0.03f, InviteH - 0.03f), TextAlignmentOptions.Center);
+                inviteText.transform.localPosition = new Vector3(0, 0, -0.002f);
+            }
+            var b = body.transform;
+            inviteHome = b.TransformPoint(new Vector3(200.5f, 110f, 0f)) + b.right * (InviteW / 2 + 0.115f) - b.forward * 0.05f;
+            invite.T.rotation = b.rotation;
+        }
+
+        void TickInvite()
+        {
+            if (invite == null || invite.T == null) return;
+            bool show = body != null && body.gameObject.activeInHierarchy;
+            if (invite.T.gameObject.activeSelf != show) invite.T.gameObject.SetActive(show);
+            if (!show) return;
+            Ui.Fit(inviteText, Plugin.JustOpened ? "OPENED ON\nYOUR PC" : "JOIN THE\nDISCORD", 0.4f);
+            invitePush = Mathf.MoveTowards(invitePush, 0f, Time.unscaledDeltaTime * 4f);
+            invite.T.position = inviteHome + invite.T.forward * (invitePush * 0.012f);
+            var tagger = GorillaTagger.Instance;
+            for (int hand = 0; hand < 2; hand++)
+            {
+                Vector3 tip = (hand == 0 ? tagger.leftHandTriggerCollider : tagger.rightHandTriggerCollider).transform.position;
+#if SELFTEST
+                if (hand == 1 && TestTip.HasValue) tip = TestTip.Value;
+#endif
+                Vector3 p = invite.T.InverseTransformPoint(tip);
+                bool inside = p.z > -0.03f && p.z < 0.06f && Mathf.Abs(p.x) < InviteW / 2 && Mathf.Abs(p.y) < InviteH / 2;
+                if (!inside) { inviteReady[hand] = true; continue; }
+                if (!inviteReady[hand]) continue;
+                inviteReady[hand] = false; invitePush = 1f;
+                Checker.Instance.View.Click.Play("buttonpress", hand == 0);
+                tagger.StartVibration(hand == 0, 0.35f, 0.05f);
+                Plugin.OpenInvite();
+            }
         }
 
         static TextMeshPro Copy(TextMeshPro from, string name)

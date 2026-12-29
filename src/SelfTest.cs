@@ -118,16 +118,15 @@ namespace FozzysModChecker
             var other = new GameObject("TestHandR").transform; other.position = h0 + level * new Vector3(0.3f, -0.45f, 0.15f); other.rotation = level; me.leftHand.overrideTarget = Hand; me.rightHand.overrideTarget = other;
             foreach (var x in me.GetComponentsInChildren<TMPro.TMP_Text>(true)) { var r = x.GetComponent<Renderer>(); if (r != null) r.forceRenderingOff = true; }
             HideOthers(); string theme = Plugin.Theme.Value; Plugin.MotionChecks.Value = false; Plugin.Theme.Value = "Blossom";
-            var ground = GorillaLocomotion.GTPlayer.Instance.locomotionEnabledLayers; string air = "";
-            foreach (float up in new[] { 0f, 1f, 5f, 15f, 30f, 45f }) air += up + "m:" + c.Lobby.NothingNear(me, me.transform.position + Vector3.up * up, 1f, ground) + " ";
-            foreach (var dir2 in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right }) for (int m2 = 12; m2 <= 36; m2 += 12) air += dir2 * m2 + "+4:" + c.Lobby.NothingNear(me, me.transform.position + dir2 * m2 + Vector3.up * 4, 1f, ground) + " ";
-            log.LogInfo("LOOK open air " + air);
             var box = me.GetComponentInParent<RigContainer>(); log.LogInfo("LOOK own stats target " + GTPlayerStats.TargetFPS + " fps " + GTPlayerStats.FPS + " flags " + (int)GTPlayerStats.SystemPropertiesFlags);
             var bob = Fake("BANANABOB", me, "iisStupidMenu", "GrateVersion"); bob.Data.UserId = "A1B2C3D4E5F60789"; bob.Data.Platform = "Meta Quest"; bob.Target = 120; bob.Data.Fps = 118; bob.Data.Ping = 42; bob.Data.TopSpeed = 6.8f;
             bob.Data.HeadsetFlags = 8192; bob.Data.Detections.Add(Headset.Check(8192)); c.Lobby.Present.Add(bob);
             var p2 = Fake("MOSSY", me); p2.Data.Fps = 72; p2.Data.Platform = "Meta Quest"; c.Lobby.Present.Add(p2);
-            c.View.Show(true); c.Pages.OpenPlayer(bob); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; var hd = new GameObject("TestHead2").transform; hd.SetPositionAndRotation(h0, level); yield return Shot(hd, "l1-panel", 2, 12, 0f, Vector3.zero); foreach (var pg in new[] { "Players", "Settings", "Themes", "Room" }) { c.Pages.TestGo(pg); yield return new WaitForSeconds(0.6f); eye.fieldOfView = 46; yield return Shot(c.View.Root.transform, "l1-" + pg, 0, 0, 0.44f, Vector3.right * 0.03f); } c.View.Show(false);
-            eye.fieldOfView = 46; if (c.Signs.Board != null) yield return Shot(c.Signs.Board, "l2-board", 0, 0, 1.7f / c.Signs.Board.lossyScale.x, Vector3.up * 130);
+            c.View.Show(true); c.Pages.OpenPlayer(bob); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; var hd = new GameObject("TestHead2").transform; hd.SetPositionAndRotation(h0, level); Plugin.MenuHold.Value = Plugin.HoldInPalm; yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold", 2, 12, 0f, Vector3.zero); Hand.rotation = level * Quaternion.Euler(0, 0, 90f); yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold2", 2, 12, 0f, Vector3.zero); Hand.rotation = level; Plugin.MenuHold.Value = Plugin.HoldFloat; yield return new WaitForSeconds(0.2f); var p3 = Fake("LONGNAMEMAN", me, "Gorilla Historical Teleporter", "Computer Interface Commands"); p3.Data.Platform = "Steam"; c.Lobby.Present.Add(p3); yield return Shot(hd, "l1-panel", 2, 12, 0f, Vector3.zero); foreach (var pg in new[] { "Players", "Detections", "Mod list", "Settings" }) { c.Pages.TestGo(pg); yield return new WaitForSeconds(0.6f); eye.fieldOfView = 46; yield return Shot(c.View.Root.transform, "l1-" + pg, 0, 0, 0.44f, Vector3.right * 0.03f); } c.Pages.OpenPlayer(p3); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; yield return Shot(hd, "l1-long", 2, 12, 0f, Vector3.zero); int had = p3.Data.Detections.Count; c.View.Refresh.Press(); log.LogInfo("LOOK refresh pressed, flags on that player before " + had + " after " + p3.Data.Detections.Count + ", players kept " + c.Lobby.Present.Count); c.View.Show(false);
+            eye.fieldOfView = 46; if (c.Signs.Board != null) { yield return Shot(c.Signs.Board, "l2-board", 0, 0, 1.7f / c.Signs.Board.lossyScale.x, Vector3.up * 130 + Vector3.right * 60);
+                var iv = c.Signs.Invite; log.LogInfo("LOOK board scale " + c.Signs.Board.lossyScale.x + " button " + iv.position + " shown " + iv.gameObject.activeInHierarchy + " invite " + Plugin.Invite);
+                foreach (var hit in Physics.OverlapBox(iv.position, new Vector3(0.12f, 0.06f, 0.005f), iv.rotation)) log.LogInfo("LOOK touching " + hit.name);
+                c.Signs.TestTip = iv.position - iv.forward * 0.2f; yield return null; yield return null; c.Signs.TestTip = iv.position; yield return null; yield return null; log.LogInfo("LOOK board button pressed " + Plugin.JustOpened); c.Signs.TestTip = null; yield return Shot(iv, "l2-button", 0, 0, 0.8f, Vector3.zero); }
             if (!c.Cam.Shown) c.Cam.Show(); var m = GameObject.Find("FozzyCamera").transform; log.LogInfo("LOOK live at start " + c.Cam.Live);
             m.position = h0 + level * new Vector3(0, -0.02f, 0.9f); m.rotation = level; c.Cam.TestIgnoreView = true; yield return new WaitForSeconds(0.4f); eye.fieldOfView = 50; yield return Shot(m, "l3-tablet", 0, 0, 0.44f, Vector3.zero); Plugin.CamTall.Value = false; c.Cam.TestPress("MISC"); yield return new WaitForSeconds(0.5f); yield return Shot(m, "l3-tablet2", 0, 0, 0.44f, Vector3.zero);
             c.Cam.TestPress("SELFIE"); log.LogInfo("LOOK selfie " + c.Cam.IsSelfie + ", on PC " + c.Cam.Live); yield return Snap("l4-selfie");
@@ -139,6 +138,31 @@ namespace FozzysModChecker
             Plugin.Theme.Value = theme; Plugin.MotionChecks.Value = true; me.leftHand.overrideTarget = null; me.rightHand.overrideTarget = null; log.LogInfo("LOOK done");
         }
 
+        static IEnumerator Rec(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            log.LogInfo("REC headset on " + UnityEngine.XR.XRSettings.isDeviceActive); if (!UnityEngine.XR.XRSettings.isDeviceActive) yield return Flat(c);
+            Plugin.CamTall.Value = false; Plugin.CamSmooth.Value = 0; int fps = Plugin.CamFps.Value; if (!c.Cam.Shown) c.Cam.Show(); c.Cam.Use(CameraMod.Shot.Orbit); c.Cam.OrbitSpeed = 60f;
+            QualitySettings.vSyncCount = 0; Application.targetFrameRate = 72; yield return new WaitForSeconds(1.5f); float idle = 0, i0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - i0 < 6f) { yield return null; idle = Mathf.Max(idle, Time.unscaledDeltaTime); } log.LogInfo("REC worst frame before recording " + (idle * 1000).ToString("0") + " ms");
+            foreach (var way in new[] { new Vector2Int(30, 720), new Vector2Int(60, 720), new Vector2Int(60, 1080) })
+            {
+                Plugin.CamFps.Value = way.x; Plugin.CamHeight.Value = way.y; yield return new WaitForSeconds(0.3f); c.Cam.StartTest(); yield return new WaitForSeconds(0.5f);
+                int n = 0; float worst = 0, when = 0, t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 8f) { n++; yield return null; if (Time.unscaledDeltaTime > worst) { worst = Time.unscaledDeltaTime; when = Time.realtimeSinceStartup - t0; } }
+                log.LogInfo("REC mic " + c.Cam.TestMic.State()); c.Cam.StopRecording(0); log.LogInfo("REC " + way + " game fps while recording " + (n / 8f).ToString("0.0") + ", worst frame " + (worst * 1000).ToString("0") + " ms at " + when.ToString("0.0") + " s, loudness " + c.Cam.TestMic.Loudest.ToString("0.0000") + " in " + c.Cam.TestMic.Blocks + " blocks"); yield return new WaitForSeconds(2f); log.LogInfo("REC " + c.Cam.Message);
+            }
+            Plugin.CamFps.Value = fps; c.Cam.Hide();
+            var rig = GorillaTagger.Instance.offlineVRRig; Plugin.MenuHold.Value = Plugin.HoldInPalm; c.View.Show(true); Hand = new GameObject("TestHand").transform; rig.leftHand.overrideTarget = Hand; var gp = GorillaLocomotion.GTPlayer.Instance; Vector3 at0 = gp.transform.position; var bone = rig.leftHandTransform;
+            Vector3 lo = Vector3.one * 99, hi = -lo; float turn = 0, off = 0; Quaternion q0 = Quaternion.identity; var end = new WaitForEndOfFrame();
+            for (int i = 0; i < 300; i++)
+            {
+                float a = i * 0.09f; gp.transform.position = at0 + new Vector3(Mathf.Sin(a) * 0.4f, 0, 0); var h = Camera.main.transform;
+                Hand.position = h.position + h.forward * 0.4f + new Vector3(-0.15f + 0.05f * Mathf.Sin(a * 2.3f), -0.15f + 0.08f * Mathf.Cos(a * 1.7f), 0); Hand.rotation = Quaternion.Euler(20 * Mathf.Sin(a), 25 * Mathf.Cos(a * 1.3f), 15 * Mathf.Sin(a * 0.7f));
+                yield return end; if (i < 20) continue;
+                Vector3 p = bone.InverseTransformPoint(c.View.Root.transform.position); Quaternion q = Quaternion.Inverse(bone.rotation) * c.View.Root.transform.rotation; if (i == 20) q0 = q;
+                lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); turn = Mathf.Max(turn, Quaternion.Angle(q0, q)); off = Mathf.Max(off, Quaternion.Angle(c.View.Root.transform.rotation * Quaternion.Inverse(Quaternion.Euler(Plugin.PalmTilt.Value, 0, 0)), Hand.rotation));
+            }
+            log.LogInfo("REC hold wiggle " + ((hi - lo).magnitude * 1000).ToString("0.00") + " mm, " + turn.ToString("0.00") + " degrees, off the controller by " + off.ToString("0.0") + " degrees, tilt " + Plugin.PalmTilt.Value); rig.leftHand.overrideTarget = null; Hand = null;
+            log.LogInfo("REC done");
+        }
         static IEnumerator Flat(Checker c)
         {
             if (UnityEngine.XR.XRSettings.isDeviceActive)
@@ -306,6 +330,7 @@ namespace FozzysModChecker
             dir = Path.Combine(Plugin.DataFolder, "selftest"); Directory.CreateDirectory(dir);
             var log = Plugin.Log;
             log.LogInfo("TEST shader=" + Ui.Solid.name + " urpUnlit=" + (Shader.Find("Universal Render Pipeline/Unlit") != null) + " arm=" + GorillaLocomotion.GTPlayer.Instance.maxArmLength + " rate=" + AudioSettings.outputSampleRate + " head=" + Camera.main.transform.position + " cap=" + c.Lobby.SpeedCap);
+            if (Environment.GetEnvironmentVariable("FOZZY_REC") == "1") { yield return Rec(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_LOOK") != null) { yield return Look(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_SITE") == "1") { yield return Site(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_NEW") == "1") { yield return Fresh(c, log); Application.Quit(); yield break; }

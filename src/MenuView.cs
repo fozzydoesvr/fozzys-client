@@ -295,9 +295,9 @@ namespace FozzysModChecker
         public const int Rows = 7;
         public const float W = 0.21f, H = 0.30f;
         const int TileRows = 5;
-        const float RowW = 0.190f, RowH = 0.0250f, RowStep = 0.0285f, RowTop = 0.0735f, Thick = 0.014f, RowThick = 0.007f, SideW = 0.16f, StripW = 0.042f, TileW = 0.0930f, TileH = 0.0340f, TileStep = 0.0378f;
+        const float RowW = 0.190f, RowH = 0.0250f, RowStep = 0.0285f, RowTop = 0.0735f, Thick = 0.014f, RowThick = 0.007f, SideW = 0.215f, SideH = 0.305f, RefreshW = 0.050f, StripW = 0.042f, TileW = 0.0930f, TileH = 0.0340f, TileStep = 0.0378f;
 
-        sealed class Button { public Transform T; public Vector3 Home; public Vector2 Size; public Action Press; public Block Back; public bool On, Tab; public float Push; public Look Look; public Color? Fill; public Material Icon; }
+        public sealed class Button { public Transform T; public Vector3 Home; public Vector2 Size; public Action Press; public Block Back; public bool On, Tab; public float Push; public Look Look; public Color? Fill; public Material Icon; }
 
         public readonly GameObject Root;
         readonly List<Button> buttons = new List<Button>();
@@ -305,6 +305,8 @@ namespace FozzysModChecker
         readonly TextMeshPro[] rowText = new TextMeshPro[Rows], tileText = new TextMeshPro[TileRows * 2];
         readonly TextMeshPro title, body, foot, sideTitle, sideText;
         readonly GameObject side;
+        public readonly Button Refresh;
+        readonly TextMeshPro refreshText;
         readonly Transform finger, strip;
         readonly Dictionary<string, Button> tabs = new Dictionary<string, Button>();
         public readonly Click Click = new Click();
@@ -335,6 +337,9 @@ namespace FozzysModChecker
                 tiles[i] = AddButton(Root.transform, "Tile" + i, Vector3.zero, new Vector2(TileW, TileH), 0.0035f, null);
                 tileText[i] = Label(tiles[i].T, TileW - 0.006f, TileH - 0.004f, 0.098f);
             }
+            Refresh = AddButton(Root.transform, "Refresh", new Vector3((RowW - RefreshW) / 2, 0.0985f, -RowThick), new Vector2(RefreshW, 0.0205f), 0.0035f, null);
+            Refresh.Look = Look.On;
+            refreshText = Label(Refresh.T, RefreshW - 0.006f, 0.018f, 0.1f);
             foot = Ui.Text(Root.transform, "Footer", 0.125f, new Vector2(W - 0.03f, 0.020f), TextAlignmentOptions.Center);
            
             foot.transform.localPosition = new Vector3(0, -H / 2 + 0.018f, -0.002f);
@@ -344,12 +349,12 @@ namespace FozzysModChecker
             side.transform.SetParent(Root.transform, false);
             side.transform.localPosition = new Vector3(W / 2 + StripW + 0.012f, 0, -0.008f);
             side.transform.localRotation = Quaternion.Euler(0f, 24f, -4f);
-            Ui.Themed(side.transform, "Panel", SideW, H * 0.92f, Thick, 0.012f, Ui.Tone.Body).T.localPosition = new Vector3(SideW / 2, 0, 0);
-            Ui.Themed(side.transform, "Header", SideW - 0.014f, 0.028f, 0.006f, 0.0035f, Ui.Tone.Accent).T.localPosition = new Vector3(SideW / 2, H * 0.46f - 0.021f, -0.006f);
+            Ui.Themed(side.transform, "Panel", SideW, SideH, Thick, 0.012f, Ui.Tone.Body).T.localPosition = new Vector3(SideW / 2, 0, 0);
+            Ui.Themed(side.transform, "Header", SideW - 0.014f, 0.028f, 0.006f, 0.0035f, Ui.Tone.Accent).T.localPosition = new Vector3(SideW / 2, SideH / 2 - 0.021f, -0.006f);
             sideTitle = Ui.Text(side.transform, "Title", 0.10f, new Vector2(SideW - 0.02f, 0.026f), TextAlignmentOptions.Center);
            
-            sideTitle.transform.localPosition = new Vector3(SideW / 2, H * 0.46f - 0.021f, -0.0075f);
-            sideText = Ui.Text(side.transform, "List", 0.082f, new Vector2(SideW - 0.018f, H * 0.92f - 0.050f), TextAlignmentOptions.TopLeft);
+            sideTitle.transform.localPosition = new Vector3(SideW / 2, SideH / 2 - 0.021f, -0.0075f);
+            sideText = Ui.Text(side.transform, "List", 0.082f, new Vector2(SideW - 0.018f, SideH - 0.050f), TextAlignmentOptions.TopLeft);
            
             sideText.transform.localPosition = new Vector3(SideW / 2, -0.017f, -0.002f);
 
@@ -399,9 +404,17 @@ namespace FozzysModChecker
 
         public static int Fits(int textSlots, bool grid) { return grid ? 2 * Mathf.Min(TileRows, Mathf.FloorToInt((Rows * RowStep - textSlots * RowStep + 0.002f) / TileStep)) : Rows - textSlots; }
 
+        public void SetRefresh(bool on, string text)
+        {
+            Refresh.T.gameObject.SetActive(on);
+            title.rectTransform.sizeDelta = new Vector2(on ? RowW - RefreshW - 0.006f : W - 0.02f, 0.018f);
+            title.transform.localPosition = new Vector3(on ? -(RefreshW + 0.006f) / 2 : 0, 0.0975f, -0.002f);
+            if (on) Ui.Fit(refreshText, text, 0.1f);
+        }
+
         public void Set(string page, string heading, string text, int textSlots, IList<Row> items, bool grid)
         {
-            title.text = heading.ToUpperInvariant();
+            Ui.Fit(title, heading.ToUpperInvariant(), 0.115f);
             foot.color = Color.Lerp(Ui.Accent, Color.white, 0.25f);
             body.gameObject.SetActive(textSlots > 0);
             body.rectTransform.sizeDelta = new Vector2(RowW, textSlots * RowStep - 0.003f);
@@ -425,7 +438,13 @@ namespace FozzysModChecker
             if (!on) { b.Press = null; return; }
             var r = items[k];
             b.Press = r.Press; b.Look = r.Look; b.Fill = r.Fill;
-            Ui.Fit(label, tile && r.Look == Look.Tile && !string.IsNullOrEmpty(r.Status) ? r.Label.ToUpperInvariant() + "\n<size=80%><color=" + Ui.Hex(r.Color) + ">" + r.Status + "</color></size>" : Words(r), tile ? 0.098f : 0.108f);
+            Ui.Fit(label, r.Look == Look.Tile && !string.IsNullOrEmpty(r.Status) ? r.Label.ToUpperInvariant() + "\n<size=" + (tile ? 80 : 95) + "%><color=" + Ui.Hex(r.Color) + ">" + (tile ? Wrap(r.Status, 18) : r.Status) + "</color></size>" : Words(r), tile ? 0.098f : 0.108f);
+        }
+
+        static string Wrap(string s, int most)
+        {
+            int at = s.Length <= most ? -1 : s.LastIndexOf(' ', most);
+            return at < 1 ? s : s.Substring(0, at) + "\n" + s.Substring(at + 1);
         }
 
         static Color Paint(Button b)
@@ -446,25 +465,28 @@ namespace FozzysModChecker
 
         static readonly Vector3 PalmOffset = new Vector3(0.038f, 0f, 0.05f);
 
-        public void Place(Transform controller, Transform hand, Transform body, Transform head, float scale)
+        public void Animate()
+        {
+            if (side.activeSelf && pop < 1f) { pop = Mathf.Min(1f, pop + Time.unscaledDeltaTime * 4.5f); side.transform.localScale = Vector3.one * Pop; }
+        }
+
+        public void Place(Transform controller, Transform hand, Quaternion straighten, Transform head, float scale)
         {
             float bodyScale = scale;
-            if (side.activeSelf && pop < 1f) { pop = Mathf.Min(1f, pop + Time.unscaledDeltaTime * 4.5f); side.transform.localScale = Vector3.one * Pop; }
             scale *= Mathf.Clamp(Plugin.MenuSize.Value, 0.5f, 2f);
             var t = Root.transform;
             t.localScale = Vector3.one * scale;
-            Quaternion tilt = Quaternion.Euler(Plugin.MenuTilt.Value, 0, 0);
             switch (Plugin.MenuHold.Value)
             {
                 case Plugin.HoldFloat:
                     Vector3 right = Vector3.ProjectOnPlane(head.right, Vector3.up).normalized;
-                    t.position = hand.position + (right * 0.17f + Vector3.up * 0.10f) * scale;
-                    t.rotation = Quaternion.LookRotation(t.position - head.position) * tilt;
+                    t.position = controller.position + (right * 0.17f + Vector3.up * 0.10f) * scale;
+                    t.rotation = Quaternion.LookRotation(t.position - head.position) * Quaternion.Euler(Plugin.MenuTilt.Value, 0, 0);
                     break;
                 default:
-                    Quaternion upright = controller.rotation;
-                    t.rotation = upright * tilt;
-                    Vector3 palm = body.position + upright * PalmOffset * bodyScale;
+                    Quaternion upright = hand.rotation * straighten;
+                    t.rotation = upright * Quaternion.Euler(Plugin.PalmTilt.Value, 0, 0);
+                    Vector3 palm = hand.position + upright * PalmOffset * bodyScale;
                     t.position = palm - t.rotation * new Vector3(-W / 2 - 0.012f, -0.04f, 0) * scale;
                     break;
             }

@@ -17,8 +17,8 @@ namespace FozzysModChecker
         public VRRig Rig;
         public bool Present = true, AutoSaved, Reported;
         public int UnownedScans;
-        public readonly MotionTracker Motion = new MotionTracker();
-        public readonly ArmTracker Arms = new ArmTracker();
+        public MotionTracker Motion = new MotionTracker();
+        public ArmTracker Arms = new ArmTracker();
         public string DateNote;
         public int DateTries;
         public float NextDate;
@@ -58,7 +58,6 @@ namespace FozzysModChecker
         readonly Dictionary<int, Detection> heard = new Dictionary<int, Detection>();
 
         readonly Dictionary<int, HashSet<byte>> strange = new Dictionary<int, HashSet<byte>>();
-        readonly Collider[] around = new Collider[64];
 
         public Lobby(Checker c)
         {
@@ -185,6 +184,21 @@ namespace FozzysModChecker
         {
             Log.Insert(0, DateTime.Now.ToString("HH:mm") + " " + s);
             if (Log.Count > 60) Log.RemoveAt(Log.Count - 1);
+        }
+
+        bool quiet;
+        public void Refresh()
+        {
+            foreach (var t in Present)
+            {
+                t.Data.Detections.RemoveAll(d => d.Name != "Name changed in the room");
+                t.Motion = new MotionTracker(); t.Arms = new ArmTracker(); t.HasPos = false;
+                t.Data.TopSpeed = t.Data.TopReach = 0; t.UnownedScans = 0; t.Beats.Clear();
+                if (t.DateNote == "Service is busy") { t.DateNote = null; t.DateTries = 0; t.NextDate = 0; t.AskedDate = false; }
+            }
+            quiet = true;
+            try { Scan(); } finally { quiet = false; }
+            nextScan = Time.unscaledTime + ScanEvery;
         }
 
         public void Scan()
@@ -326,36 +340,6 @@ namespace FozzysModChecker
             d.Hertz = best;
         }
 
-        internal bool NothingNear(VRRig rig, Vector3 pos, float size, LayerMask ground)
-        {
-            if (size < 0.9f || size > 1.1f || Physics.CheckSphere(pos, 2f, ground, QueryTriggerInteraction.Ignore) || !Physics.Raycast(pos, Vector3.down, 80f, ground, QueryTriggerInteraction.Ignore)) return false;
-            var mine = GorillaTagger.Instance.offlineVRRig;
-            if (rig.zoneEntity == null || mine.zoneEntity == null || rig != mine && rig.zoneEntity.currentZone != mine.zoneEntity.currentZone) return false;
-            if (rig.hoverboardVisual != null && rig.hoverboardVisual.IsHeld) return false;
-            foreach (var o in VRRigCache.ActiveRigs) if (o != null && o != rig && (o.transform.position - pos).sqrMagnitude < 6.25f) return false;
-            int n = Physics.OverlapSphereNonAlloc(pos, 3f, around, ~0, QueryTriggerInteraction.Collide);
-            if (n == around.Length) return false;
-            for (int i = 0; i < n; i++)
-            {
-                var a = around[i];
-                if (a.GetComponentInParent<ForceVolume>() != null || a.GetComponentInParent<GliderWindVolume>() != null || a.GetComponentInParent<GliderHoldable>() != null || a.GetComponentInParent<GorillaLocomotion.Swimming.WaterVolume>() != null
-                    || a.GetComponentInParent<GorillaTag.Gravity.BasicGravityZone>() != null || a.GetComponentInParent<GravityOverrideVolume>() != null || a.GetComponentInParent<GorillaLocomotion.Climbing.GorillaClimbable>() != null) return false;
-            }
-            return true;
-        }
-
-        static readonly string[] OwnMovement = { "Super", "Guardian", "Prop", "Custom", "Builder" };
-        static bool NormalMovement
-        {
-            get
-            {
-                var g = GorillaGameManager.instance;
-                string mode = g == null ? "" : g.GameType().ToString();
-                foreach (var m in OwnMovement) if (mode.IndexOf(m, StringComparison.OrdinalIgnoreCase) >= 0) return false;
-                return true;
-            }
-        }
-
         void CheckCosmetics(Tracked t)
         {
             var rig = t.Rig;
@@ -385,6 +369,7 @@ namespace FozzysModChecker
             foreach (var d in t.Data.Detections) if (d.Name == found.Name) return;
             found.FirstSeen = DateTime.Now;
             t.Data.Detections.Add(found);
+            if (quiet) return;
             string who = Clean.Text(t.Data.Name, 12);
             AddLog("! " + who + ": " + found.Name);
             if (Plugin.Alerts.Value) owner.Toast.Show(who + "\n" + found.Name, Ui.SeverityColor((int)found.Severity));
@@ -392,8 +377,7 @@ namespace FozzysModChecker
 
         void Motion(float dt)
         {
-            float cap = SpeedCap; bool normal = NormalMovement;
-            var me = GorillaLocomotion.GTPlayer.Instance;
+            float cap = SpeedCap;
             foreach (var t in Present)
             {
                 if (t.Rig == null || !t.Rig.gameObject.activeInHierarchy) { t.HasPos = false; continue; }
@@ -409,9 +393,7 @@ namespace FozzysModChecker
                     {
                         Dt = dt, Horizontal = move.magnitude, Vertical = rise, Scale = size, SpeedCap = cap,
                         HeadTurn = Vector3.Angle(t.LastLook, look) * (0.1f / dt),
-                        Hanging = t.Rig.grabbedRopeIndex != -1,
-                        Gravity = Physics.gravity.y,
-                        OpenAir = normal && NothingNear(t.Rig, pos, size, me.locomotionEnabledLayers)
+                        Hanging = t.Rig.grabbedRopeIndex != -1
                     }));
                     t.Data.TopSpeed = t.Motion.TopSpeed; t.Data.SpeedCap = cap;
                 }

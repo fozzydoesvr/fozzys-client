@@ -144,7 +144,7 @@ namespace FozzysModChecker
 
         public static readonly string[] Checks =
         {
-            "Over the speed cap", "Extreme speed", "Long arms / world scale", "Flying", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
+            "Over the speed cap", "Extreme speed", "Long arms / world scale", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
             "Name too long", "Empty name", "Name changed in the room", "Impossible color", "Impossible FPS", "Property flood", "Unknown property"
         };
         static readonly string[] EventCommands = { "rig", "platformSpawn", "platformDespawn", "sendProjectile", "sendSnowball" };
@@ -284,44 +284,16 @@ namespace FozzysModChecker
         public struct Input
         {
             public float Dt, Horizontal, Vertical, Scale, SpeedCap, HeadTurn;
-            public bool OpenAir, Hanging;
-            public float Gravity;
+            public bool Hanging;
         }
 
         public const float ExtremeSpeed = 16f, TeleportMetres = 8f, Window = 1f;
         readonly Queue<float[]> recent = new Queue<float[]>();
-        float time, across, up, fast, extreme, spin, clock, struck = -99f;
-        readonly List<float[]> air = new List<float[]>();
-        const float AirWindow = 1.2f, StrikeMemory = 45f;
+        float time, across, fast, extreme, spin;
         public float Speed { get; private set; }
         public float TopSpeed { get; private set; }
 
-        public void Reset() { recent.Clear(); time = across = up = fast = extreme = spin = 0; air.Clear(); Speed = 0; }
-
-        bool Floats(Input s)
-        {
-            clock += s.Dt;
-            if (!s.OpenAir || s.Hanging || Math.Abs(s.Vertical) > 1.5f || Math.Abs(s.Vertical) + s.Horizontal < 0.0005f) { air.Clear(); return false; }
-            float before = air.Count == 0 ? 0f : air[air.Count - 1][0], height = air.Count == 0 ? 0f : air[air.Count - 1][1] + s.Vertical;
-            air.Add(new[] { air.Count == 0 ? 0f : before + s.Dt, height });
-            float all = air[air.Count - 1][0];
-            if (all < AirWindow) return false;
-            float middle = 0;
-            for (int i = 1; i < air.Count; i++)
-                if (air[i][0] >= all / 2)
-                {
-                    float gap = air[i][0] - air[i - 1][0];
-                    middle = air[i - 1][1] + (air[i][1] - air[i - 1][1]) * (gap <= 0f ? 1f : (all / 2 - air[i - 1][0]) / gap);
-                    break;
-                }
-            float pull = (height - 2f * middle) / (all * all / 4f), limit = (s.Gravity < -1f ? s.Gravity : -9.81f) * 0.4f;
-            bool floated = pull > limit && height > -3f;
-            air.Clear();
-            if (!floated) return false;
-            bool again = clock - struck < StrikeMemory;
-            struck = again ? -99f : clock;
-            return again;
-        }
+        public void Reset() { recent.Clear(); time = across = fast = extreme = spin = 0; Speed = 0; }
 
         public Detection Sample(Input s)
         {
@@ -329,9 +301,9 @@ namespace FozzysModChecker
             float scale = s.Scale < 0.05f ? 1f : s.Scale;
             if (s.Horizontal > TeleportMetres || Math.Abs(s.Vertical) > TeleportMetres) { Reset(); return null; }
 
-            recent.Enqueue(new[] { s.Dt, s.Horizontal, s.Vertical });
-            time += s.Dt; across += s.Horizontal; up += s.Vertical;
-            while (time > Window + 0.05f && recent.Count > 1) { var o = recent.Dequeue(); time -= o[0]; across -= o[1]; up -= o[2]; }
+            recent.Enqueue(new[] { s.Dt, s.Horizontal });
+            time += s.Dt; across += s.Horizontal;
+            while (time > Window + 0.05f && recent.Count > 1) { var o = recent.Dequeue(); time -= o[0]; across -= o[1]; }
             bool full = time > Window * 0.8f;
             Speed = full ? across / time / Math.Max(1f, scale) : 0f;
             TopSpeed = Math.Max(TopSpeed, Speed);
@@ -339,11 +311,9 @@ namespace FozzysModChecker
             fast = full && !s.Hanging && Speed > s.SpeedCap * 1.15f + 0.4f ? fast + s.Dt : 0;
             extreme = full && Speed > ExtremeSpeed ? extreme + s.Dt : 0;
             spin = s.HeadTurn > 60f ? spin + s.Dt : 0;
-            bool floats = Floats(s);
 
             if (extreme >= 1.5f) { extreme = 0; return Signatures.Odd("Extreme speed", "Held " + Speed.ToString("0.0") + " m/s, far over the cap of " + s.SpeedCap.ToString("0.0") + ". Gliders and launchers can also cause this"); }
             if (fast >= 1.5f) { fast = 0; return Signatures.Odd("Over the speed cap", "Held " + Speed.ToString("0.0") + " m/s, the cap here is " + s.SpeedCap.ToString("0.0") + ". Gliders, slides and launchers can also cause this"); }
-            if (floats) return Signatures.Odd("Flying", "Stayed up twice with nothing in reach to hold, falling far slower than gravity. Wall climbs, jumps, ropes, wind and gliders are not counted. Heavy lag can still cause this");
             if (spin >= 2f) { spin = 0; return Signatures.Odd("Spinning head", "Head turned over 600 degrees a second for 2 seconds"); }
             return null;
         }

@@ -133,7 +133,7 @@ namespace FozzysModChecker
             Slide("Smooth", new Rect(x + 962, z, 226, h), Plugin.CamSmooth.Value, 0, 10, 1, "0", v => Plugin.CamSmooth.Value = Mathf.RoundToInt(v));
             Flat("more", new Rect(x + 1206, z, 78, h), more ? "LESS" : "MORE", more, () => more = !more);
             Flat("close", new Rect(x + 1292, z, 38, h), "X", false, () => Open = false);
-            var panel = new Rect(x + DockW - 420, y - 396, 420, 388);
+            var panel = new Rect(x + DockW - 420, y - 442, 420, 434);
             if (more) More(panel);
 
             if (mouse.y >= y || more && panel.Contains(mouse) || !Cam.Live) return;
@@ -156,10 +156,11 @@ namespace FozzysModChecker
             {
                 { "RESET SPOT", false, (Action)(() => Cam.Offset = CameraMod.HomeOffset) }, { "FLIP", Cam.Flipped, (Action)Cam.Flip }, { "GREEN SCREEN", Cam.GreenScreen, (Action)Cam.ToggleGreen },
                 { "GRID LINES", thirds, (Action)(() => thirds = !thirds) }, { "LEVEL", Plugin.CamLevel.Value, (Action)Cam.ToggleLevel }, { "PHONE 9:16", Plugin.CamTall.Value, (Action)Cam.ToggleTall },
-                { Plugin.CamHeight.Value >= 1080 ? "1080P" : "720P", false, (Action)Cam.NextQuality }, { Plugin.CamFps.Value + " FPS", false, (Action)Cam.NextFps }, { "MY VIDEOS", false, (Action)Cam.OpenFolder }
+                { Plugin.CamHeight.Value >= 1080 ? "1080P" : "720P", false, (Action)Cam.NextQuality }, { Plugin.CamFps.Value + " FPS", false, (Action)Cam.NextFps }, { "MY VIDEOS", false, (Action)Cam.OpenFolder },
+                { "VOICE " + CameraMod.VoiceName.ToUpperInvariant(), Plugin.CamVoice.Value > 0, (Action)Cam.NextVoice }
             };
-            for (int i = 0; i < 9; i++) Flat("m" + i, new Rect(x + i % 3 * 130, y + 206 + i / 3 * 46, 124, 38), (string)all[i, 0], (bool)all[i, 1], (Action)all[i, 2]);
-            Say(new Rect(x, y + 344, w, 24), "Keys 1 to 0 pick a view, R records, P takes a photo", 12, -1, Dim);
+            for (int i = 0; i < 10; i++) Flat("m" + i, new Rect(x + i % 3 * 130, y + 206 + i / 3 * 46, 124, 38), (string)all[i, 0], (bool)all[i, 1], (Action)all[i, 2]);
+            Say(new Rect(x, y + 390, w, 24), "Keys 1 to 0 pick a view, R records, P takes a photo", 12, -1, Dim);
         }
 
         void Flat(string id, Rect r, string s, bool on, Action press, Color? color = null, int size = 14)

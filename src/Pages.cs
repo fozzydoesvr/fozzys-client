@@ -11,11 +11,12 @@ namespace FozzysModChecker
         int scroll;
         Tracked selected;
         bool wasButton;
-        float nextRefresh;
+        float nextRefresh, refreshed = -9f;
 
         public Pages(Checker checker)
         {
             c = checker;
+            c.View.Refresh.Press = Refresh;
             Tab("Detections", "shield", true, 0);
             Tab("Mod list", "layers", true, 1);
             Tab("Scan gun", "gun", true, 2);
@@ -30,6 +31,7 @@ namespace FozzysModChecker
 
         void Tab(string name, string icon, bool left, int slot) { c.View.AddTab(name, icon, left, slot, () => Go(name)); }
         void Go(string p) { page = p; scroll = 0; }
+        void Refresh() { refreshed = Time.unscaledTime; c.Lobby.Refresh(); }
 
 #if SELFTEST
         public void TestGo(string p) { Go(p); nextRefresh = 0; }
@@ -52,12 +54,7 @@ namespace FozzysModChecker
 
             var tagger = GorillaTagger.Instance;
             var head = Camera.main.transform;
-            Transform leftController = GorillaLocomotion.GTPlayer.Instance.GetControllerTransform(true);
-#if SELFTEST
-            if (SelfTest.Hand != null) leftController = SelfTest.Hand;
-#endif
-            float scale = Mathf.Max(0.1f, tagger.offlineVRRig.scaleFactor);
-            c.View.Place(leftController, leftController, tagger.offlineVRRig.leftHandTransform, head, scale);
+            c.View.Animate();
             if (c.View.Touch(tagger.rightHandTriggerCollider.transform.position, head))
             {
                 tagger.StartVibration(false, 0.35f, 0.05f);
@@ -67,6 +64,19 @@ namespace FozzysModChecker
             nextRefresh = Time.unscaledTime + 0.5f;
             Draw();
         }
+
+        public void Hold()
+        {
+            if (!c.View.Visible) return;
+            var rig = GorillaTagger.Instance.offlineVRRig;
+            Transform controller = GorillaLocomotion.GTPlayer.Instance.GetControllerTransform(true);
+#if SELFTEST
+            if (SelfTest.Hand != null) controller = SelfTest.Hand;
+#endif
+            c.View.Place(controller, rig.leftHandTransform, Quaternion.Inverse(Quaternion.Euler(rig.leftHand.trackingRotationOffset)), Camera.main.transform, Mathf.Max(0.1f, rig.scaleFactor));
+        }
+
+        static BepInEx.Configuration.ConfigEntry<float> Tilt { get { return Plugin.MenuHold.Value == Plugin.HoldFloat ? Plugin.MenuTilt : Plugin.PalmTilt; } }
 
         static Row Toggle(string label, BepInEx.Configuration.ConfigEntry<bool> e)
         {
@@ -79,13 +89,13 @@ namespace FozzysModChecker
         {
             var d = t.Data;
             string status = d.Detections.Count == 0 ? "Clean" : t.WorstDetection.Name + (d.Detections.Count > 1 ? " +" + (d.Detections.Count - 1) : "");
-            return new Row(Clean.Text(d.Name, 14), Clean.Text(status, 26), Ui.SeverityColor(t.Worst), () => OpenPlayer(t)) { Look = Look.Tile };
+            return new Row(Clean.Text(d.Name, 14), Clean.Text(status, 40), Ui.SeverityColor(t.Worst), () => OpenPlayer(t)) { Look = Look.Tile };
         }
 
         void Draw()
         {
             var rows = new List<Row>();
-            string text = null; int slots = 0; bool grid = page == "Players" || page == "Detections" || page == "Mod list" || page == "Themes";
+            string text = null; int slots = 0; bool grid = page == "Players" || page == "Themes";
             var lobby = c.Lobby;
             string heading = page;
 
@@ -151,6 +161,7 @@ namespace FozzysModChecker
                     slots = 2;
                     text = "<size=125%>" + sig.DetectorCount + " detectors</size>\nDetects " + sig.ModCount + " mods and menus\n" + (sig.Count + sig.IdCount) + " tags, " + (sig.NameCount + sig.WordCount) + " names\n"
                         + sig.MessageCount + " messages, " + Signatures.Checks.Length + " checks";
+                    rows.Add(Do("Join the Discord", Plugin.JustOpened ? "Opened on your PC" : "Opens on your PC", Plugin.OpenInvite));
                     rows.Add(Toggle("Name tags", Plugin.NameTags));
                     rows.Add(Toggle("Alerts", Plugin.Alerts));
                     rows.Add(Toggle("Speed + reach checks", Plugin.MotionChecks));
@@ -158,7 +169,7 @@ namespace FozzysModChecker
                     rows.Add(Toggle("Scan gun", Plugin.Gun));
                     rows.Add(Toggle("Touch sounds", Plugin.Sounds));
                     rows.Add(Do("How you hold the menu", Plugin.MenuHold.Value, () => Plugin.MenuHold.Value = Plugin.MenuHold.Value == Plugin.HoldFloat ? Plugin.HoldInPalm : Plugin.HoldFloat));
-                    rows.Add(Do("Menu tilt", Plugin.MenuTilt.Value.ToString("0") + " degrees", () => Plugin.MenuTilt.Value = Plugin.MenuTilt.Value >= 60 ? -60 : Plugin.MenuTilt.Value + 15));
+                    rows.Add(Do("Menu tilt", Tilt.Value.ToString("0") + " degrees", () => Tilt.Value = Tilt.Value >= 60 ? -60 : Tilt.Value + 15));
                     rows.Add(Do("Menu size", (Plugin.MenuSize.Value * 100).ToString("0") + "%", () => Plugin.MenuSize.Value = Plugin.MenuSize.Value >= 1.45f ? 0.7f : Mathf.Round(Plugin.MenuSize.Value * 10 + 1) / 10f));
                     rows.Add(Toggle("Player side panel", Plugin.SidePanel));
                     rows.Add(Toggle("Mini player", Plugin.Mini));
@@ -175,6 +186,7 @@ namespace FozzysModChecker
                 view = rows.GetRange(scroll * per, Math.Min(per, rows.Count - scroll * per));
                 view.Add(new Row("Next page", (scroll + 1) + " / " + pageCount, Color.white, () => scroll++));
             }
+            c.View.SetRefresh(page == "Detections" || page == "Players" || page == "Mod list" || page == "Player", Time.unscaledTime - refreshed < 1.5f ? "DONE" : "REFRESH");
             c.View.Set(page == "Player" || page == "Report" ? "Players" : page == "Themes" ? "Customize" : page, heading, text, slots, view, grid);
             Side();
         }
@@ -212,7 +224,7 @@ namespace FozzysModChecker
                 var sorted = new List<Detection>(d.Detections);
                 sorted.Sort((a, b) => b.Severity.CompareTo(a.Severity));
                 for (int i = 0; i < sorted.Count && i < 9; i++)
-                    sb.Append(Paint(Ui.SeverityColor((int)sorted[i].Severity), Clean.Text(sorted[i].Name, 24))).Append("\n");
+                    sb.Append(Paint(Ui.SeverityColor((int)sorted[i].Severity), Clean.Text(sorted[i].Name, 40))).Append("\n");
                 if (sorted.Count > 9) sb.Append("+").Append(sorted.Count - 9).Append(" more in the evidence file\n");
                 sb.Append("\n<b>ACCOUNT MADE</b>\n");
                 bool isNew = d.Created != null && (DateTime.UtcNow - d.Created.Value).TotalDays < 7;
@@ -253,7 +265,7 @@ namespace FozzysModChecker
                 var names = new List<string>();
                 foreach (var t in kv.Value) names.Add(Clean.Text(t.Data.Name, 12));
                 var first = kv.Value[0];
-                rows.Add(new Row(Clean.Text(kv.Key, 24), Clean.Text(string.Join(", ", names.ToArray()), 26), Ui.SeverityColor(sev[kv.Key]), () => OpenPlayer(first)) { Look = Look.Tile });
+                rows.Add(new Row(Clean.Text(kv.Key, 40), Clean.Text(string.Join(", ", names.ToArray()), 40), Ui.SeverityColor(sev[kv.Key]), () => OpenPlayer(first)) { Look = Look.Tile });
             }
         }
 
@@ -266,7 +278,7 @@ namespace FozzysModChecker
             var sb = new System.Text.StringBuilder();
             sb.Append(d.Platform.ToUpperInvariant()).Append(" | ").Append(d.Fps).Append(" FPS | ").Append(Shade(selected)).Append(selected.Present ? "" : "   (left)").Append('\n');
             sb.Append("ID ").Append(Clean.Text(d.UserId, 20)).Append('\n');
-            sb.Append(d.Detections.Count == 0 ? Paint(Ui.Green, "Nothing detected") : Paint(Ui.SeverityColor(selected.Worst), Clean.Text(selected.WorstDetection.Name, 22) + (d.Detections.Count > 1 ? " +" + (d.Detections.Count - 1) : "")));
+            sb.Append(d.Detections.Count == 0 ? Paint(Ui.Green, "Nothing detected") : Paint(Ui.SeverityColor(selected.Worst), Clean.Text(selected.WorstDetection.Name, 40) + (d.Detections.Count > 1 ? " +" + (d.Detections.Count - 1) : "")));
             text = sb.ToString();
             var who = selected;
             c.Lobby.Wanted = who;

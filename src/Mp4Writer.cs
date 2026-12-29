@@ -28,12 +28,15 @@ namespace FozzysModChecker
             H264 = new Guid("34363248-0000-0010-8000-00AA00389B71"), Rgb32 = new Guid("00000016-0000-0010-8000-00AA00389B71"),
             Pcm = new Guid("00000001-0000-0010-8000-00AA00389B71"), Aac = new Guid("00001610-0000-0010-8000-00AA00389B71");
 
-        struct Item { public byte[] Data; public int Length; public long Time, Duration; public bool IsAudio; }
+        struct Item { public byte[] Data; public int Length; public long Time, Duration, At; public bool IsAudio; }
 
         readonly int width, height, fps, rate;
         readonly string path;
         readonly Queue<Item> queue = new Queue<Item>();
         readonly Stack<byte[]> spare = new Stack<byte[]>();
+        readonly Queue<Item> held = new Queue<Item>();
+        readonly VoiceMix voice;
+        readonly int most;
         readonly Thread thread;
         int waitingFrames;
         long audioFrames;
@@ -45,6 +48,8 @@ namespace FozzysModChecker
         public Mp4Writer(string file, int w, int h, int framesPerSecond, int audioRate)
         {
             path = file; width = w; height = h; fps = framesPerSecond; rate = audioRate;
+            voice = rate == 0 ? null : new VoiceMix(rate);
+            most = Math.Max(8, Math.Min(24, 100000000 / FrameBytes));
             thread = new Thread(Run) { IsBackground = true, Name = "Fozzys camera writer" };
             thread.Start();
         }
@@ -56,18 +61,18 @@ namespace FozzysModChecker
             lock (queue)
             {
                 if (closing || Error != null) return null;
-                if (waitingFrames >= 8) { Dropped++; return null; }
+                if (waitingFrames >= most) { Dropped++; return null; }
                 return spare.Count > 0 ? spare.Pop() : new byte[FrameBytes];
             }
         }
 
-        public void AddFrame(byte[] rented, double seconds)
+        public void AddFrame(byte[] rented, long slot)
         {
             lock (queue)
             {
                 if (closing) return;
                 waitingFrames++;
-                queue.Enqueue(new Item { Data = rented, Length = FrameBytes, Time = (long)(seconds * 1e7), Duration = 10000000L / fps });
+                queue.Enqueue(new Item { Data = rented, Length = FrameBytes, Time = slot * 10000000L / fps, Duration = 10000000L / fps });
                 Monitor.Pulse(queue);
             }
         }
@@ -92,18 +97,34 @@ namespace FozzysModChecker
             }
         }
 
+        public void AddVoice(float[] data, int frames, int channels, int inputRate, double endSeconds, float volume)
+        {
+            if (voice != null) lock (queue) voice.Add(data, frames, channels, inputRate, endSeconds, volume);
+        }
+
+        void Flush(long keep)
+        {
+            while (held.Count > 0 && audioFrames - held.Peek().At - held.Peek().Length / 4 >= keep)
+            {
+                var item = held.Dequeue();
+                voice.Mix(item.Data, item.At);
+                queue.Enqueue(item);
+            }
+        }
+
         void QueueAudio(byte[] pcm)
         {
             long n = pcm.Length / 4;
-            queue.Enqueue(new Item { Data = pcm, Length = pcm.Length, Time = audioFrames * 10000000L / rate, Duration = n * 10000000L / rate, IsAudio = true });
+            held.Enqueue(new Item { Data = pcm, Length = pcm.Length, Time = audioFrames * 10000000L / rate, Duration = n * 10000000L / rate, At = audioFrames, IsAudio = true });
             audioFrames += n;
+            Flush(rate * 3L / 10);
         }
 
         static short ToShort(float f) { return (short)(Math.Max(-1f, Math.Min(1f, f)) * 32767f); }
 
         public bool Close(int waitMs)
         {
-            lock (queue) { closing = true; Monitor.PulseAll(queue); }
+            lock (queue) { Flush(0); closing = true; Monitor.PulseAll(queue); }
             return waitMs <= 0 ? Finished : thread.Join(waitMs);
         }
 

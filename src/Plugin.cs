@@ -8,15 +8,37 @@ using UnityEngine;
 
 namespace FozzysModChecker
 {
-    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.0")]
+    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NameTags, Alerts, Gun, AutoEvidence, MotionChecks, Sounds, SidePanel, Mini, AccountDates, CamAtComputer, CamLevel, CamTall, PurpleSigns, UpdateBoard, UserCounter;
         internal static ConfigEntry<string> MenuButton, Theme, MenuHold, Discord, CounterUrl;
-        internal static ConfigEntry<float> GunPitch, MenuTilt, MenuSize, CamFov, CamNear;
+        internal static ConfigEntry<float> GunPitch, MenuTilt, PalmTilt, MenuSize, CamFov, CamNear, CamVoice;
         internal static ConfigEntry<int> CamSmooth, CamHeight, CamFps;
         internal const string HoldInPalm = "In your palm", HoldFloat = "Floating";
+        const string BuiltInInvite = "discord.gg/C9UBPk4Qkm";
+        internal static string Invite
+        {
+            get
+            {
+                string s = Discord.Value.Trim();
+                if (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) s = s.Substring(8);
+                return s.StartsWith("discord.gg/", StringComparison.OrdinalIgnoreCase) || s.StartsWith("discord.com/invite/", StringComparison.OrdinalIgnoreCase) ? s : BuiltInInvite;
+            }
+        }
+        internal static float InviteOpened = -10f;
+        internal static bool JustOpened { get { return Time.unscaledTime - InviteOpened < 4f; } }
+        internal static void OpenInvite()
+        {
+            if (JustOpened) return;
+            InviteOpened = Time.unscaledTime;
+#if SELFTEST
+            Log.LogInfo("LOOK would open https://" + Invite);
+#else
+            Application.OpenURL("https://" + Invite);
+#endif
+        }
         internal static string DataFolder;
         internal static string StartupMarker { get { return Path.Combine(DataFolder, "startup_in_progress.txt"); } }
 
@@ -27,7 +49,8 @@ namespace FozzysModChecker
             GunPitch = Config.Bind("Controls", "GunPitch", 0f, "Tilts the scan gun beam down by this many degrees.");
             MenuHold = Config.Bind("Menu", "Hold", HoldInPalm, "In your palm or Floating.");
             if (MenuHold.Value != HoldFloat) MenuHold.Value = HoldInPalm;
-            MenuTilt = Config.Bind("Menu", "Tilt", 0f, "Tilts the top of the menu, in degrees.");
+            MenuTilt = Config.Bind("Menu", "Tilt", 0f, "Tilts the top of the floating menu, in degrees.");
+            PalmTilt = Config.Bind("Menu", "PalmTilt", 60f, "Tilts the top of the menu while it sits in your hand, in degrees.");
             MenuSize = Config.Bind("Menu", "Size", 0.9f, "1 is full size.");
             Theme = Config.Bind("Menu", "Theme", "Blossom", "Name of the color theme.");
             SidePanel = Config.Bind("Menu", "SidePanel", true, "Tilted panel on the right that pops up when you open a player.");
@@ -41,9 +64,10 @@ namespace FozzysModChecker
             CamTall = Config.Bind("Camera", "TallVideo", false, "Upright 9:16 pictures and videos for phones.");
             CamHeight = Config.Bind("Camera", "Height", 720, "720 or 1080.");
             CamFps = Config.Bind("Camera", "FPS", 30, "30 or 60.");
+            CamVoice = Config.Bind("Camera", "MyVoice", 1.5f, "How loud your own voice is in your videos. 0 leaves it out.");
             PurpleSigns = Config.Bind("Features", "ThemeSigns", true, "Paint the screens and signs in your theme color.");
             UpdateBoard = Config.Bind("Features", "UpdateBoard", true, "Show the thank you message on the update board.");
-            Discord = Config.Bind("Features", "Discord", "", "Your Discord invite. It is shown on the update board.");
+            Discord = Config.Bind("Features", "Discord", "", "A different Discord invite for the menu and the update board. Empty uses the built-in one.");
             UserCounter = Config.Bind("Features", "UserCounter", true, "Count this copy in the live number on the update board. Sends one random code that changes every start, nothing about you or your account.");
             CounterUrl = Config.Bind("Features", "CounterUrl", "", "Web address of the live counter. Empty uses the built-in one.");
             Sounds = Config.Bind("Features", "Sounds", true, "The game's own button sounds when a menu button is touched.");
@@ -143,6 +167,11 @@ namespace FozzysModChecker
             Safe("Toast", Toast.Tick);
             if (framesOk < 120 && ++framesOk == 120) { File.Delete(Plugin.StartupMarker); Plugin.Log.LogInfo("Startup finished"); StartTests(); }
         }
+
+        void OnEnable() { Application.onBeforeRender += Late; }
+        void OnDisable() { Application.onBeforeRender -= Late; }
+        [BeforeRenderOrder(32000)]
+        void Late() { if (ready && GorillaTagger.hasInstance && Camera.main != null) Safe("Hold", Pages.Hold); }
 
         void OnApplicationQuit() { if (File.Exists(Plugin.StartupMarker)) File.Delete(Plugin.StartupMarker); if (Cam != null) Cam.StopRecording(4000); }
 

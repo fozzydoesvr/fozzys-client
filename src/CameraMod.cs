@@ -50,6 +50,8 @@ namespace FozzysModChecker
         MeshRenderer screen, light;
         TextMeshPro status;
         AudioTap tap;
+        readonly MicTap mic = new MicTap();
+        long slot, drawnSlot;
         Mp4Writer writer;
         string file;
         double started;
@@ -223,6 +225,7 @@ namespace FozzysModChecker
             Grid(3, 2, () => "PLAYER\n" + TargetName, NextTarget, null);
             Grid(3, 3, () => "ORBIT -\n" + OrbitSpeed, () => OrbitSpeed = Mathf.Max(-90f, OrbitSpeed - 10f), null);
             Grid(3, 5, () => "FIRST\nPERSON", () => Use(Shot.FirstPerson), () => Mode == Shot.FirstPerson);
+            Grid(3, 6, () => "MY VOICE\n" + VoiceName, NextVoice, () => Plugin.CamVoice.Value > 0);
             Grid(3, 4, () => "ORBIT +\n" + OrbitSpeed, () => OrbitSpeed = Mathf.Min(90f, OrbitSpeed + 10f), null);
 
             lens = new GameObject("Lens").transform;
@@ -290,6 +293,7 @@ namespace FozzysModChecker
             add("Reset position", "Spectator", true, () => Move(0, 0, 0));
             add("Quality", Plugin.CamHeight.Value + "p", true, NextQuality);
             add("Video speed", Plugin.CamFps.Value + " FPS", true, NextFps);
+            add("My voice in videos", VoiceName, Plugin.CamVoice.Value > 0, NextVoice);
             add("Show on PC screen", Live ? "Enabled" : "Disabled", Live, ToggleMonitorView);
             add("Bring camera here", "In front of you", true, Bring);
             return r;
@@ -499,12 +503,14 @@ namespace FozzysModChecker
         public void NextShot() { Use((Shot)(((int)Mode + 1) % ShotNames.Length)); }
         public void Flip() { Flipped = !Flipped; if (model != null) PlaceLens(); snap = true; }
         public void NextQuality() { if (Recording) return; Plugin.CamHeight.Value = Plugin.CamHeight.Value >= 1080 ? 720 : 1080; if (model != null) MakePicture(); }
+        public static string VoiceName { get { return Plugin.CamVoice.Value <= 0 ? "Off" : Mathf.RoundToInt(Plugin.CamVoice.Value * 100) + "%"; } }
+        public void NextVoice() { float v = Plugin.CamVoice.Value; Plugin.CamVoice.Value = v <= 0 ? 1f : v < 1.45f ? 1.5f : v < 1.95f ? 2f : v < 2.95f ? 3f : 0f; }
         public void NextFps() { if (!Recording) Plugin.CamFps.Value = Plugin.CamFps.Value >= 60 ? 30 : 60; }
         public void Photo() { if (!Shown) Show(); wantPhoto = true; nextFrame = 0; drew = false; owner.View.Click.Play("SFX_FishingReelClick01", false, 0.2f); }
         public void ToggleRecording() { if (Recording) StopRecording(0); else StartRecording(); }
 
 #if SELFTEST
-        public void StartTest() { StartRecording(); }
+        public void StartTest() { StartRecording(); } public MicTap TestMic { get { return mic; } }
         public void TestPress(string label) { foreach (var k in keys) if (k.Text() == label) { k.Press(); nextLabels = 0; return; } throw new Exception("no button " + label); }
         public string TestTip; public bool TestOpen { get { return monitor.Open; } } public Vector3 TestPos { get { return freePos; } }
         public MonitorUi TestWindow { get { return monitor; } }
@@ -526,8 +532,8 @@ namespace FozzysModChecker
             if (tap == null) rate = 0;
             sharpUntil = Time.unscaledTime + 1.5f; wantPhoto = false; MakePicture();
             writer = new Mp4Writer(file, picture.width, picture.height, Plugin.CamFps.Value, rate);
-            started = Now; nextFrame = 0; drew = false;
-            if (rate != 0) tap.Begin(writer, started);
+            started = Now; nextFrame = 0; drew = false; slot = drawnSlot = -1;
+            if (rate != 0) { tap.Begin(writer, started); mic.Begin(); }
             Message = "Recording";
         }
 
@@ -535,6 +541,7 @@ namespace FozzysModChecker
         {
             if (writer == null) return;
             var w = writer; string name = Path.GetFileName(file);
+            mic.Poll(w, Now - started); mic.End();
             writer = null; sharpUntil = Time.unscaledTime + 1.5f;
             if (tap != null) tap.End();
             Message = "Saving...";
@@ -550,7 +557,7 @@ namespace FozzysModChecker
             if (closing != null && closing.Finished)
             {
                 Message = closing.Error == null ? "Saved " + closingName : "Video failed: " + closing.Error;
-                if (closing.Error == null) Plugin.Log.LogInfo("Video saved: " + closingName + ", " + closing.Written + " frames, " + closing.Dropped + " skipped");
+                if (closing.Error == null) Plugin.Log.LogInfo("Video saved: " + closingName + ", " + closing.Written + " frames, " + closing.Dropped + " skipped, voice from " + mic.From + (mic.Blocks > 0 ? ", loudest " + mic.Loudest.ToString("0.000") : ""));
                 else Plugin.Log.LogError("Video: " + closing.Error);
                 closing = null;
             }
@@ -562,6 +569,7 @@ namespace FozzysModChecker
             if (!Shown) return;
             if (writer != null && writer.Error != null) StopRecording(0);
 
+            if (Recording) mic.Poll(writer, Now - started);
             if (drew)
             {
                 drew = false;
@@ -584,6 +592,12 @@ namespace FozzysModChecker
             if (TestOld) fps = 20;
 #endif
             bool draw = !idle && now >= nextFrame;
+            if (Recording)
+            {
+                long due = (long)((Now - started) * fps);
+                draw = due > slot;
+                if (draw) slot = drawnSlot = due;
+            }
             if (draw) nextFrame = Mathf.Max(nextFrame + 1f / fps, now);
             cam.enabled = draw;
             drew = draw;
@@ -595,7 +609,7 @@ namespace FozzysModChecker
 
         void GrabVideo()
         {
-            var w = writer; double at = Now - started;
+            var w = writer; long at = drawnSlot;
             AsyncGPUReadback.Request(picture, 0, r =>
             {
                 if (r.hasError || w.Finished) return;
