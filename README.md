@@ -2,6 +2,8 @@
 
 A Gorilla Tag mod checker you hold in your hand, with a camera mod built in. For the PC version of the game with BepInEx 5.
 
+**[Join the Discord](https://discord.gg/C9UBPk4Qkm)**
+
 ![The menu, with a player open](pictures/menu.jpg)
 
 All of the mod's source code is in this repository, so you can read what it does before you install it.
@@ -15,10 +17,10 @@ All of the mod's source code is in this repository, so you can read what it does
 
 ## Check that the download matches this code
 
-The SHA-256 of `FozzysModChecker.dll` 2.4.0 is:
+The SHA-256 of `FozzysModChecker.dll` 2.4.1 is:
 
 ```
-E019342A4C3AEA1AF17CDCF1FB2FD7C9F513112CD1A7225B82D5A0514AE67C67
+9014FE6E155439D3B31052FEEF1F6A480ADAE015B674760E7CF59D39EFDD61CB
 ```
 
 Check the file you downloaded:
@@ -43,9 +45,14 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 - `BepInEx\config\com.fozzy.modchecker.cfg`: your settings
 - `Videos\Fozzys Camera`: your photos and videos
 
+**Your microphone**
+
+- While you record a video, `MicTap.cs` adds your own voice to that video on your PC. It isn't sent anywhere, and it does nothing when you aren't recording. Your voice is recorded even if you're muted in the game. Turn it off with `MyVoice = 0` or the voice button in the camera.
+
 **What it sends**
 
 - It asks the game's own account service (PlayFab) when players in your room made their accounts. Turn this off with `AccountDates`.
+- The Discord buttons open the invite in your PC's browser, and only when you press them.
 - Reports go through the game's own system, and only when you press the button.
 - `Counter.cs` can count how many people are using the mod by sending a random code that changes every start. No address is set in this version, so it sends nothing. Turn it off with `UserCounter`.
 
