@@ -17,10 +17,10 @@ All of the mod's source code is in this repository, so you can read what it does
 
 ## Check that the download matches this code
 
-The SHA-256 of `FozzysModChecker.dll` 2.4.3 is:
+The SHA-256 of `FozzysModChecker.dll` 2.4.4 is:
 
 ```
-8837443C07255760B384464D52A45C0877A53658AC0475EE2A814B55A82662FB
+545F0D363D50EC5B638121A239A8CD32B859C05A0DCAD545146BA5443F2DC3C9
 ```
 
 Check the file you downloaded:
@@ -59,7 +59,7 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 **Things worth looking at in the code**
 
 - `Mp4Writer.cs` calls Windows Media Foundation (`mfplat.dll`, `mfreadwrite.dll`) to save videos.
-- `Core.cs`, `Library.cs` and `PluginIds.cs` hold the names and checks for other mods. Names of cheat menus there are what it looks for, not things it contains.
+- `Core.cs`, `Library.cs`, `PluginIds.cs`, `Watch.cs`, `Reports.cs` and `Actions.cs` hold the names and checks for other mods. Names of cheat menus there are what it looks for, not things it contains.
 - `Logos.cs` draws the Steam, Meta and Oculus logos from outlines, taken from the CC0 [Simple Icons](https://github.com/simple-icons/simple-icons) set.
 - `WorldLight.cs` and `World.hlsl` are the Normal and Horror world shaders. The mod compiles `World.hlsl` with the shader compiler that comes with Windows (`d3dcompiler_47.dll`) and draws it straight through Direct3D 11. Nothing extra is downloaded or installed.
 - `SelfTest.cs` is test code. It's left out of the normal build.
@@ -69,6 +69,9 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 - It can't look inside anyone's plugins folder. It only sees what a player's game sends to the room, so a mod that hides its name can only be caught by what it does.
 - Speed Boost and Pull Mod are named from how a player moves (`Moves.cs`). It takes about half a minute of running, and very weak settings look like normal play. It hasn't been tried on a real cheater yet.
 - `Bypass.cs` looks for hidden mods: low gravity, teleporting, going through walls, tagging from far away, hiding outside the map, and erasing a mod name after sharing it. A mod that hides everything and is used gently can still be missed. Bad lag can look like some of these. This was tested with simulated players, not real cheaters.
+- `Actions.cs`, `Watch.cs` and `Reports.cs` read network messages: erased or faked mod names, message spam, kick messages, and the reports the game's own cheat checks make. They only read, and never block or change anything. Bad lag can set some of them off. A mod that erased its name before you joined can't be seen this way.
+- World scale is a guess from how someone's hands move. Some long arm mods look exactly the same.
+- The detector total counts every way of catching someone. It isn't the number of mods. It knows 926 mods and menus by name.
 - A `?` next to a platform logo means it's a best guess, because that player's game didn't say.
 - "Suspicious" doesn't prove someone is cheating. Watch them before you report them.
 - The world shaders are screen effects, not real ray tracing: reflections, soft shadows and glow only use what's already on your screen. Only you see them. They can lower your FPS, most of all in the headset, and they show in both eyes when you play through SteamVR. That was tested with SteamVR's pretend headset, not a real one yet. They don't work in the standalone Quest version of the game, because this is a PC mod.
