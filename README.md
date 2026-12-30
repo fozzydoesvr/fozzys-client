@@ -20,7 +20,7 @@ All of the mod's source code is in this repository, so you can read what it does
 The SHA-256 of `FozzysModChecker.dll` 2.4.1 is:
 
 ```
-9014FE6E155439D3B31052FEEF1F6A480ADAE015B674760E7CF59D39EFDD61CB
+A8F5ECC90323F8A13FD8F2E852F051749EBAC3D71B45B95A3DBC4EAD62B4F716
 ```
 
 Check the file you downloaded:
