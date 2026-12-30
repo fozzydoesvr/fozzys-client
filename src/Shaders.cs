@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace FozzysModChecker
 {
@@ -21,14 +22,7 @@ namespace FozzysModChecker
         static readonly Preset[] All =
         {
             Make(Off, C(0.35f, 0.36f, 0.42f)),
-            Make("Vibrant", C(0.13f, 0.62f, 0.3f), new Layer(Mix.Punch, C(0.8f, 0.8f, 0.8f), C(0.8f, 0.8f, 0.8f))),
-            Make("Sunset", C(0.85f, 0.4f, 0.15f), new Layer(Mix.Punch, C(0.85f, 0.6f, 0.42f), C(0.8f, 0.55f, 0.5f)), new Layer(Mix.Glow, C(0.05f, 0.014f, 0f), C(0.012f, 0f, 0.018f))),
-            Make("Ice", C(0.25f, 0.6f, 0.85f), new Layer(Mix.Tint, C(0.4f, 0.52f, 0.7f), C(0.42f, 0.52f, 0.66f)), new Layer(Mix.Glow, C(0.003f, 0.014f, 0.032f), C(0.003f, 0.009f, 0.018f))),
-            Make("Dream", C(0.85f, 0.5f, 0.75f), new Layer(Mix.Punch, C(0.85f, 0.75f, 0.9f), C(0.85f, 0.75f, 0.9f)), new Layer(Mix.Glow, C(0.045f, 0.018f, 0.05f), C(0.035f, 0.014f, 0.032f))),
-            Make("Retro", C(0.6f, 0.45f, 0.25f), new Layer(Mix.Tint, C(0.62f, 0.5f, 0.34f), C(0.6f, 0.47f, 0.33f), 0.55f), new Layer(Mix.Glow, C(0.016f, 0.01f, 0.008f), C(0.016f, 0.01f, 0.008f))),
-            Make("Neon", C(0.6f, 0.1f, 0.85f), new Layer(Mix.Punch, C(0.7f, 0.35f, 1f), C(0.4f, 0.55f, 1f)), new Layer(Mix.Glow, C(0.05f, 0f, 0.06f), C(0f, 0.022f, 0.05f))),
-            Make("Night vision", C(0.1f, 0.5f, 0.12f), new Layer(Mix.Tint, C(0.08f, 1f, 0.12f), C(0.08f, 1f, 0.12f), 0.85f), new Layer(Mix.Glow, C(0f, 0.014f, 0.001f), C(0f, 0.014f, 0.001f))),
-            Make("Moonlight", C(0.16f, 0.22f, 0.48f), new Layer(Mix.Tint, C(0.15f, 0.21f, 0.4f), C(0.13f, 0.18f, 0.34f), 0.3f)),
+            Make("Normal", C(0.16f, 0.52f, 0.85f), new Layer(Mix.Punch, C(0.8f, 0.8f, 0.8f), C(0.8f, 0.8f, 0.8f))),
             Make("Horror", C(0.45f, 0.05f, 0.06f), new Layer(Mix.Punch, C(0.3f, 0.2f, 0.2f), C(0.3f, 0.2f, 0.2f)), new Layer(Mix.Tint, C(0.45f, 0.3f, 0.3f), C(0.45f, 0.28f, 0.28f), 0.92f))
         };
 
@@ -44,7 +38,8 @@ namespace FozzysModChecker
         readonly bool overAll;
         string shown;
         int used;
-        bool broken;
+        bool broken, real, said;
+        readonly WorldPass pass;
 
         public Shaders(CameraMod cam)
         {
@@ -67,6 +62,8 @@ namespace FozzysModChecker
                 r.sortingOrder = 32000 + i;
                 r.enabled = false;
             }
+            if (Array.Find(All, a => a.Name == Plugin.Shader.Value) == null) Plugin.Shader.Value = Off;
+            try { Gpu.Start(); pass = new WorldPass(); } catch (Exception e) { pass = null; Plugin.Log.LogWarning("World light: " + e.Message); }
             RenderPipelineManager.beginCameraRendering += Before;
         }
 
@@ -110,10 +107,13 @@ namespace FozzysModChecker
         public void Tick()
         {
             string want = Plugin.Shader.Value;
+            real = pass != null && Gpu.Ready;
+            if (Gpu.Failed && !said) { said = true; Plugin.Log.LogWarning("Using the simple world colors on this PC: " + Gpu.Problem); }
             if (want == shown) return;
             shown = want;
             var p = Array.Find(All, a => a.Name == want) ?? All[0];
             used = p.Layers.Length;
+            if (pass != null) pass.Style(p.Name == "Horror");
             for (int i = 0; i < screens.Length; i++)
             {
                 screens[i].enabled = false;
@@ -144,7 +144,15 @@ namespace FozzysModChecker
             if (broken) return;
             try
             {
-                bool on = Wanted(cam);
+                bool wanted = Wanted(cam), on = wanted && !real;
+                if (wanted && real)
+                {
+                    var data = cam.GetUniversalAdditionalCameraData();
+                    if (data != null && data.renderType == CameraRenderType.Base && data.scriptableRenderer != null) data.scriptableRenderer.EnqueuePass(pass);
+#if SELFTEST
+                    AllSeen++; if (cam == Camera.main) MainSeen++;
+#endif
+                }
                 for (int i = 0; i < screens.Length; i++) if (screens[i].enabled != (on && i < used)) screens[i].enabled = on && i < used;
                 if (!on) return;
 #if SELFTEST

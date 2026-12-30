@@ -152,7 +152,7 @@ namespace FozzysModChecker
                         tags[t.Rig] = tag; made = true;
                     }
                     if (!tag.gameObject.activeSelf) { tag.gameObject.SetActive(true); made = true; }
-                    if (refresh || made) tag.text = Label(t);
+                    if (refresh || made) Write(tag, t);
                     float s = t.Rig.scaleFactor;
                     Vector3 pos = t.Rig.headMesh.transform.position + Vector3.up * (0.75f * s);
                     tag.transform.position = pos;
@@ -168,12 +168,35 @@ namespace FozzysModChecker
             foreach (var k in dead) { if (tags[k] != null) UnityEngine.Object.Destroy(tags[k].gameObject); tags.Remove(k); }
         }
 
-        static string Label(Tracked t)
+        static void Write(TextMeshPro tag, Tracked t)
+        {
+            bool sure;
+            Brand brand = Logos.For(t.Data.Platform, t.Target, out sure);
+            tag.text = Label(t, brand, sure);
+            var old = tag.transform.Find("Logo");
+            if (brand == Brand.None) { if (old != null) old.gameObject.SetActive(false); return; }
+            var logo = old != null ? old.GetComponent<MeshRenderer>() : Ui.Quad(tag.transform, "Logo", 1f, null, 12);
+            tag.ForceMeshUpdate();
+            var info = tag.textInfo;
+            bool fits = info.linkCount > 0;
+            logo.gameObject.SetActive(fits);
+            if (!fits) return;
+            var link = info.linkInfo[0];
+            var a = info.characterInfo[link.linkTextfirstCharacterIndex];
+            var b = info.characterInfo[link.linkTextfirstCharacterIndex + link.linkTextLength - 1];
+            float tall = a.topRight.y - a.bottomLeft.y;
+            logo.transform.localPosition = new Vector3((a.bottomLeft.x + b.topRight.x) / 2f, a.bottomLeft.y + tall / 2f, 0f);
+            logo.transform.localScale = Vector3.one * (tall * 1.6f);
+            logo.sharedMaterial.mainTexture = Logos.Get(brand);
+            logo.sharedMaterial.color = Logos.Tint(brand);
+        }
+
+        static string Label(Tracked t, Brand brand, bool sure)
         {
             var d = t.Data;
             string fps = d.Fps >= 70 ? "#26E05A" : d.Fps >= 45 ? "#FFD23C" : "#FF3B4E";
-            string plat = d.Platform.StartsWith("Steam") ? "#66C0F4" : d.Platform.StartsWith("Meta") ? "#4C9BFF" : "#C8C8C8";
-            string s = Clean.Text(d.Name, 14) + "\n<size=75%><color=" + fps + ">" + d.Fps + " FPS</color>" + (d.Hertz > 0 || t.Target > 0 && !d.Platform.StartsWith("Steam") ? "  " + (d.Platform.StartsWith("Steam") || t.Target <= 0 ? d.Hertz : t.Target) + " Hz" : "") + "  <color=" + plat + ">" + d.Platform + "</color></size>";
+            string plat = brand == Brand.None ? " <color=#C8C8C8>" + d.Platform + "</color>" : "<link=logo><color=#00000000>MM</color></link>" + (sure ? "" : "?");
+            string s = Clean.Text(d.Name, 14) + "\n<size=75%><color=" + fps + ">" + d.Fps + " FPS</color>" + (d.Hertz > 0 || t.Target > 0 && !d.Platform.StartsWith("Steam") ? "  " + (d.Platform.StartsWith("Steam") || t.Target <= 0 ? d.Hertz : t.Target) + " Hz" : "") + " " + plat + "</size>";
             if (d.Detections.Count > 0)
                 s = "<size=70%><color=" + Ui.Hex(Ui.SeverityColor(t.Worst)) + ">" + ((Severity)t.Worst).ToString().ToUpperInvariant() + "</color></size>\n" + s;
             return s;

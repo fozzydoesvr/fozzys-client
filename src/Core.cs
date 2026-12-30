@@ -144,7 +144,7 @@ namespace FozzysModChecker
 
         public static readonly string[] Checks =
         {
-            "Over the speed cap", "Extreme speed", "Long arms / world scale", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
+            "Speed Boost", "Pull Mod", "Over the speed cap", "Extreme speed", "Long arms / world scale", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
             "Name too long", "Empty name", "Name changed in the room", "Impossible color", "Impossible FPS", "Property flood", "Unknown property"
         };
         static readonly string[] EventCommands = { "rig", "platformSpawn", "platformDespawn", "sendProjectile", "sendSnowball" };

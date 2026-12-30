@@ -98,10 +98,67 @@ namespace FozzysModChecker
 
         static IEnumerator Snap(string name) { yield return new WaitForSecondsRealtime(1f); File.WriteAllText(Path.Combine(dir, "snap.txt"), name); yield return new WaitForSecondsRealtime(0.9f); }
 
+        static Tracked MoveTest(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            VRRig rig = null; Tracked last = null;
+            foreach (var r in Resources.FindObjectsOfTypeAll<VRRig>()) if (!r.isOfflineVRRig && r.gameObject.scene.IsValid()) { rig = r; break; }
+            if (rig == null) { log.LogInfo("LOOK moves: no rig"); return null; }
+            var add = HarmonyLib.AccessTools.Method(typeof(VRRig), "AddVelocityToQueue");
+            var asleep = new System.Collections.Generic.List<Transform>();
+            for (var p = rig.transform; p != null; p = p.parent) if (!p.gameObject.activeSelf) { asleep.Add(p); p.gameObject.SetActive(true); }
+            Lobby.TestCap = 6.5f; double clock = 1000;
+            foreach (var kind in new[] { "normal", "wall climber", "speed boost", "pull mod" })
+            {
+                var t = Fake(kind.ToUpper(), rig); var rnd = new System.Random(5); float dt = 0.01f, tick = 0, bend = 0.6f, end = -0.2f; bool down = false; int hand = 0;
+                Vector3 pos = new Vector3(0, 400, 0), vel = Vector3.zero, push = Vector3.zero; float[] arm = { 0.3f, 0.3f }; float top = kind == "speed boost" ? 8f : 6.5f; bool wall = kind == "wall climber"; int sent = 0;
+                for (int i = 0; i < 6000; i++)
+                {
+                    Vector3 dir = new Vector3(Mathf.Cos(bend), 0, Mathf.Sin(bend));
+                    if (!down)
+                    {
+                        vel += Vector3.down * 9.81f * dt; pos += vel * dt;
+                        if (wall ? vel.y < -1f : vel.y < 0 && pos.y < 400) { down = true; hand = 1 - hand; bend += wall ? 3f : (float)rnd.NextDouble() - 0.5f; dir = new Vector3(Mathf.Cos(bend), 0, Mathf.Sin(bend)); float s = 6.5f + 3f * (float)rnd.NextDouble(); push = dir * s * (wall ? 0.6f : 1f) + Vector3.up * (wall ? 4.5f : 2.2f); arm[hand] = 0.45f; end = -0.1f - 0.3f * (float)rnd.NextDouble(); }
+                    }
+                    else
+                    {
+                        pos += push * dt; arm[hand] -= new Vector3(push.x, 0, push.z).magnitude * dt;
+                        if (arm[hand] <= end) { down = false; vel = push * 1.1f; if (vel.magnitude > top) vel = vel.normalized * top; if (kind == "pull mod") pos += dir * 0.5f; }
+                    }
+                    for (int h = 0; h < 2; h++) if (!down || h != hand) arm[h] = Mathf.MoveTowards(arm[h], 0.35f, 2.5f * dt);
+                    tick += dt; if (tick < 0.0999f) continue; tick = 0; clock += 0.1; sent++;
+                    rig.syncRotation = Quaternion.identity; rig.syncPos = pos; rig.leftHand.syncPos = dir * arm[0] + Vector3.down * 0.4f; rig.rightHand.syncPos = dir * arm[1] + Vector3.down * 0.4f;
+                    add.Invoke(rig, new object[] { pos, clock }); c.Lobby.WatchMoves(t, Time.unscaledTime);
+                }
+                var names = new System.Collections.Generic.List<string>(); foreach (var d in t.Data.Detections) names.Add(d.Name + " - " + d.Reason);
+                log.LogInfo("LOOK moves " + kind + ": size " + rig.scaleFactor.ToString("0.00") + " sent " + sent + " pushes " + t.Moves.Launches + " pulls " + t.Moves.Pulls + " -> " + (names.Count == 0 ? "nothing named" : string.Join(" | ", names.ToArray())));
+                if (last == null) last = t; else foreach (var d in t.Data.Detections) last.Data.Detections.Add(d);
+                clock += 30;
+            }
+            Lobby.TestCap = 0; foreach (var p in asleep) p.gameObject.SetActive(false);
+            return last;
+        }
+
+        static IEnumerator Tags(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            yield return Flat(c);
+            var me = GorillaTagger.Instance.offlineVRRig; Plugin.MotionChecks.Value = false;
+            rt = new RenderTexture(1000, 600, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var go = new GameObject("TestEye"); eye = go.AddComponent<Camera>(); eye.enabled = false; eye.targetTexture = rt; eye.fieldOfView = 40; eye.nearClipPlane = 0.02f; eye.stereoTargetEye = StereoTargetEyeMask.None; eye.cullingMask = 1 << 30; eye.clearFlags = CameraClearFlags.SolidColor; eye.backgroundColor = new Color(0.12f, 0.2f, 0.14f);
+            go.AddComponent<UniversalAdditionalCameraData>().allowXRRendering = false;
+            var kinds = new[] { "Steam", "Meta Quest", "Meta PC", "Meta?", "Meta?", "Meta?", "Pico" }; var rates = new[] { 60, 120, 144, 72, 144, 0, 0 }; var hertz = new[] { 90, 120, 90, 72, 120, 0, 0 };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var t = Fake("PLAYER " + i, me); t.Data.Platform = kinds[i]; t.Target = rates[i]; t.Data.Hertz = hertz[i]; if (i == 1) t.Data.Detections.Add(Signatures.Odd("Speed Boost", "")); c.Lobby.Present.Clear(); c.Lobby.Present.Add(t);
+                yield return new WaitForSeconds(0.7f); var tag = GameObject.Find("FozzyTag").transform; foreach (var x in tag.GetComponentsInChildren<Transform>(true)) x.gameObject.layer = 30; bool sure; log.LogInfo("LOOK tag " + kinds[i] + " rate " + rates[i] + " -> " + Logos.For(kinds[i], rates[i], out sure) + " sure " + sure);
+                yield return Shot(tag, "s" + i + "-tag", 0, 0, 1f, Vector3.down * 0.4f);
+            }
+            c.Lobby.Present.Clear(); Plugin.MotionChecks.Value = true; log.LogInfo("LOOK done");
+        }
+
         static IEnumerator Look(Checker c, BepInEx.Logging.ManualLogSource log)
         {
             c.StartCoroutine(GiveUp());
-            bool flat = Environment.GetEnvironmentVariable("FOZZY_LOOK") == "flat"; log.LogInfo("LOOK headset on " + UnityEngine.XR.XRSettings.isDeviceActive);
+            bool flat = Environment.GetEnvironmentVariable("FOZZY_LOOK") != "vr"; log.LogInfo("LOOK headset on " + UnityEngine.XR.XRSettings.isDeviceActive);
             if (!flat)
             {
                 Plugin.Theme.Value = "Blossom"; if (!c.Cam.Shown) c.Cam.Show(); c.Cam.TestTab(); c.Cam.TestIgnoreView = false; yield return Snap("v1-game");
@@ -109,6 +166,7 @@ namespace FozzysModChecker
                 foreach (bool on in new[] { true, false }) { if (!on) c.Cam.GameView(); yield return new WaitForSeconds(0.5f); int q = 0; float q0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - q0 < 2.5f) { q++; yield return null; } log.LogInfo("LOOK frames a second with camera on PC " + on + ": " + (q / 2.5f).ToString("0")); }
                 log.LogInfo("LOOK done"); yield break;
             }
+            if (Environment.GetEnvironmentVariable("FOZZY_LOOK") == "tags") { yield return Tags(c, log); yield break; }
             yield return Flat(c);
             var me = GorillaTagger.Instance.offlineVRRig; var hm = Camera.main.transform; Quaternion level = Quaternion.LookRotation(Vector3.ProjectOnPlane(hm.forward, Vector3.up)); Vector3 h0 = hm.position;
             rt = new RenderTexture(1600, 1200, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
@@ -121,8 +179,8 @@ namespace FozzysModChecker
             var box = me.GetComponentInParent<RigContainer>(); log.LogInfo("LOOK own stats target " + GTPlayerStats.TargetFPS + " fps " + GTPlayerStats.FPS + " flags " + (int)GTPlayerStats.SystemPropertiesFlags);
             var bob = Fake("BANANABOB", me, "iisStupidMenu", "GrateVersion"); bob.Data.UserId = "A1B2C3D4E5F60789"; bob.Data.Platform = "Meta Quest"; bob.Target = 120; bob.Data.Fps = 118; bob.Data.Ping = 42; bob.Data.TopSpeed = 6.8f;
             bob.Data.HeadsetFlags = 8192; bob.Data.Detections.Add(Headset.Check(8192)); c.Lobby.Present.Add(bob);
-            var p2 = Fake("MOSSY", me); p2.Data.Fps = 72; p2.Data.Platform = "Meta Quest"; c.Lobby.Present.Add(p2);
-            c.View.Show(true); c.Pages.OpenPlayer(bob); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; var hd = new GameObject("TestHead2").transform; hd.SetPositionAndRotation(h0, level); Plugin.MenuHold.Value = Plugin.HoldInPalm; yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold", 2, 12, 0f, Vector3.zero); Hand.rotation = level * Quaternion.Euler(0, 0, 90f); yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold2", 2, 12, 0f, Vector3.zero); Hand.rotation = level; Plugin.MenuHold.Value = Plugin.HoldFloat; yield return new WaitForSeconds(0.2f); var p3 = Fake("LONGNAMEMAN", me, "Gorilla Historical Teleporter", "Computer Interface Commands"); p3.Data.Platform = "Steam"; c.Lobby.Present.Add(p3); yield return Shot(hd, "l1-panel", 2, 12, 0f, Vector3.zero); foreach (var pg in new[] { "Players", "Detections", "Mod list", "Settings" }) { c.Pages.TestGo(pg); yield return new WaitForSeconds(0.6f); eye.fieldOfView = 46; yield return Shot(c.View.Root.transform, "l1-" + pg, 0, 0, 0.44f, Vector3.right * 0.03f); } c.Pages.OpenPlayer(p3); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; yield return Shot(hd, "l1-long", 2, 12, 0f, Vector3.zero); int had = p3.Data.Detections.Count; c.View.Refresh.Press(); log.LogInfo("LOOK refresh pressed, flags on that player before " + had + " after " + p3.Data.Detections.Count + ", players kept " + c.Lobby.Present.Count); c.View.Show(false);
+            Tracked moves = null; try { moves = MoveTest(c, log); } catch (Exception e) { log.LogError("LOOK moves failed " + e); } var p2 = Fake("MOSSY", me); if (moves != null) p2.Data.Detections.AddRange(moves.Data.Detections); p2.Data.Fps = 72; p2.Data.Platform = "Meta Quest"; c.Lobby.Present.Add(p2);
+            c.View.Show(true); c.Pages.OpenPlayer(bob); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; var hd = new GameObject("TestHead2").transform; hd.SetPositionAndRotation(h0, level); c.Pages.OpenPlayer(p2); yield return new WaitForSeconds(0.6f); yield return Shot(hd, "l1-moves", 2, 12, 0f, Vector3.zero); c.Pages.OpenPlayer(bob); yield return new WaitForSeconds(0.6f); Plugin.MenuHold.Value = Plugin.HoldInPalm; yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold", 2, 12, 0f, Vector3.zero); Hand.rotation = level * Quaternion.Euler(0, 0, 90f); yield return new WaitForSeconds(0.2f); yield return Shot(hd, "l1-hold2", 2, 12, 0f, Vector3.zero); Hand.rotation = level; Plugin.MenuHold.Value = Plugin.HoldFloat; yield return new WaitForSeconds(0.2f); var p3 = Fake("LONGNAMEMAN", me, "Gorilla Historical Teleporter", "Computer Interface Commands"); p3.Data.Platform = "Steam"; c.Lobby.Present.Add(p3); yield return Shot(hd, "l1-panel", 2, 12, 0f, Vector3.zero); foreach (var pg in new[] { "Players", "Detections", "Mod list", "Settings" }) { c.Pages.TestGo(pg); yield return new WaitForSeconds(0.6f); eye.fieldOfView = 46; yield return Shot(c.View.Root.transform, "l1-" + pg, 0, 0, 0.44f, Vector3.right * 0.03f); } c.Pages.OpenPlayer(p3); yield return new WaitForSeconds(0.9f); eye.fieldOfView = 62; yield return Shot(hd, "l1-long", 2, 12, 0f, Vector3.zero); int had = p3.Data.Detections.Count; c.View.Refresh.Press(); log.LogInfo("LOOK refresh pressed, flags on that player before " + had + " after " + p3.Data.Detections.Count + ", players kept " + c.Lobby.Present.Count); c.View.Show(false);
             eye.fieldOfView = 46; if (c.Signs.Board != null) { yield return Shot(c.Signs.Board, "l2-board", 0, 0, 1.7f / c.Signs.Board.lossyScale.x, Vector3.up * 130 + Vector3.right * 60);
                 var iv = c.Signs.Invite; log.LogInfo("LOOK board scale " + c.Signs.Board.lossyScale.x + " button " + iv.position + " shown " + iv.gameObject.activeInHierarchy + " invite " + Plugin.Invite);
                 foreach (var hit in Physics.OverlapBox(iv.position, new Vector3(0.12f, 0.06f, 0.005f), iv.rotation)) log.LogInfo("LOOK touching " + hit.name);
@@ -156,6 +214,9 @@ namespace FozzysModChecker
             CameraMod.TestRaw = false; Plugin.CamTall.Value = tall; log.LogInfo("FLY done");
         }
 
+        static IEnumerator BigEyes(BepInEx.Logging.ManualLogSource log)
+        { var eyes = new Camera[2]; var rts = new RenderTexture[2]; for (int e = 0; e < 2; e++) { var go = new GameObject("FozzyBigEye"); eyes[e] = go.AddComponent<Camera>(); eyes[e].CopyFrom(eye); go.AddComponent<UniversalAdditionalCameraData>().allowXRRendering = false; eyes[e].enabled = true; eyes[e].fieldOfView = 95; rts[e] = new RenderTexture(1832, 1920, 32) { antiAliasing = 4 }; eyes[e].targetTexture = rts[e]; go.transform.SetPositionAndRotation(eye.transform.position + eye.transform.right * 0.06f * e, eye.transform.rotation); } string keepShade = Plugin.Shader.Value; var pipe = UniversalRenderPipeline.asset; int smoothEdges = pipe.msaaSampleCount; log.LogInfo("SHADE game edge samples " + smoothEdges); pipe.msaaSampleCount = 4; foreach (int i in new[] { 0, 1, 2, 1, 0 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.4f); int n = 0; float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 2f) { n++; yield return null; } log.LogInfo("SHADE two headset views " + Shaders.NameOf(i) + " " + (n / 2f).ToString("0") + " fps"); { var was = RenderTexture.active; var flat = RenderTexture.GetTemporary(1832, 1920, 0); Graphics.Blit(rts[0], flat); RenderTexture.active = flat; var t = new Texture2D(1832, 1920); t.ReadPixels(new Rect(0, 0, 1832, 1920), 0, 0); t.Apply(); RenderTexture.active = was; RenderTexture.ReleaseTemporary(flat); File.WriteAllBytes(Path.Combine(dir, "s5-eye" + i + ".png"), t.EncodeToPNG()); } } Plugin.Shader.Value = keepShade; pipe.msaaSampleCount = smoothEdges; foreach (var e in eyes) UnityEngine.Object.Destroy(e.gameObject); }
+
         static IEnumerator Shade(Checker c, BepInEx.Logging.ManualLogSource log)
         {
             bool vr = UnityEngine.XR.XRSettings.isDeviceActive; log.LogInfo("SHADE headset on " + vr); if (!vr) yield return Flat(c);
@@ -172,12 +233,12 @@ namespace FozzysModChecker
             c.Pages.TestGo("Shaders"); yield return new WaitForSeconds(0.7f); yield return Shot(c.View.Root.transform, "s0-shaders", 0, 0, 0.44f, Vector3.right * 0.03f); c.View.Show(false);
             for (int i = 0; i < Shaders.Count; i++)
             {
-                Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return Shot(hd, "s1-" + i, i < 5 ? 0 : 200, 0, 0f, Vector3.zero);
+                Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return Shot(hd, "s1-a" + i, 0, 14, 0f, Vector3.zero); yield return Shot(hd, "s1-b" + i, 200, 14, 0f, Vector3.zero);
                 int n = 0; float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 1.5f) { n++; yield return null; } log.LogInfo("SHADE " + Shaders.NameOf(i) + " " + (n / 1.5f).ToString("0") + " fps");
             }
-            if (!vr) { c.Cam.TestTab(); c.Cam.Use(CameraMod.Shot.ThirdPerson); c.Cam.StartTest(); foreach (int i in new[] { 0, 2, 6, 7 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return Snap("s2-pc" + i); } c.Cam.StopRecording(0); yield return new WaitForSeconds(1.5f); log.LogInfo("SHADE " + c.Cam.Message); }
-            else foreach (int i in new[] { 0, 2, 7 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return new WaitForEndOfFrame(); var shot = ScreenCapture.CaptureScreenshotAsTexture(ScreenCapture.StereoScreenCaptureMode.BothEyes); File.WriteAllBytes(Path.Combine(dir, "s3-vr" + i + ".png"), shot.EncodeToPNG()); }
-            Plugin.Shader.Value = before; Plugin.CamTall.Value = tall; log.LogInfo("SHADE main camera passes " + Shaders.MainSeen + " of " + Shaders.AllSeen); log.LogInfo("SHADE done");
+            if (!vr) { yield return BigEyes(log); log.LogInfo("SHADE light ready " + Gpu.Ready + " problem " + Gpu.Problem + " draws " + Gpu.Draws + " | " + Gpu.Seen); foreach (int i in new[] { 0, 1, 2 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return Snap("s3-game" + i); } c.Cam.TestTab(); c.Cam.Use(CameraMod.Shot.ThirdPerson); foreach (int i in new[] { 1, 2 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return Snap("s4-view" + i); } c.Cam.StartTest(); foreach (int i in new[] { 0, 1, 2 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return Snap("s2-pc" + i); } c.Cam.StopRecording(0); yield return new WaitForSeconds(1.5f); log.LogInfo("SHADE " + c.Cam.Message); }
+            else foreach (int i in new[] { 0, 1, 2 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return new WaitForEndOfFrame(); var shot = ScreenCapture.CaptureScreenshotAsTexture(ScreenCapture.StereoScreenCaptureMode.BothEyes); File.WriteAllBytes(Path.Combine(dir, "s3-vr" + i + ".png"), shot.EncodeToPNG()); }
+            Plugin.Shader.Value = before; Plugin.CamTall.Value = tall; log.LogInfo("SHADE main camera passes " + Shaders.MainSeen + " of " + Shaders.AllSeen);  log.LogInfo("SHADE problem " + Gpu.Problem); log.LogInfo("SHADE done");
         }
 
         static IEnumerator Rec(Checker c, BepInEx.Logging.ManualLogSource log)
@@ -253,7 +314,7 @@ namespace FozzysModChecker
             string theme = Plugin.Theme.Value; Plugin.MotionChecks.Value = false;
             var bob = Fake("BANANABOB", me, "iisStupidMenu", "GrateVersion"); bob.Data.UserId = "A1B2C3D4E5F60789"; bob.Data.TopSpeed = 6.8f; bob.Data.TopReach = 0.81f; bob.Data.Platform = "Meta Quest"; bob.Target = 120; bob.Data.Fps = 118; bob.Data.Ping = 42; bob.Data.HeadsetFlags = 8192; bob.Data.Detections.Add(Headset.Check(8192));
             c.Lobby.Present.Add(bob);
-            var p2 = Fake("MOSSY", me); p2.Data.Fps = 72; p2.Data.Platform = "Meta"; c.Lobby.Present.Add(p2);
+            Tracked moves = null; try { moves = MoveTest(c, log); } catch (Exception e) { log.LogError("LOOK moves failed " + e); } var p2 = Fake("MOSSY", me); if (moves != null) p2.Data.Detections.AddRange(moves.Data.Detections); p2.Data.Fps = 72; p2.Data.Platform = "Meta"; c.Lobby.Present.Add(p2);
             var p3 = Fake("PEBBLE", me, "GrateVersion"); p3.Data.Fps = 120; c.Lobby.Present.Add(p3);
             var p4 = Fake("TREETOP", me); p4.Data.Fps = 90; c.Lobby.Present.Add(p4);
             HideOthers();

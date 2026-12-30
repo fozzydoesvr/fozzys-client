@@ -19,6 +19,10 @@ namespace FozzysModChecker
         public int UnownedScans;
         public MotionTracker Motion = new MotionTracker();
         public ArmTracker Arms = new ArmTracker();
+        public MoveReader Moves = new MoveReader();
+        public double LastPacket;
+        public Vector3 PacketPos, PacketLeft, PacketRight;
+        public float CapUntil, CapHeld, RestUntil;
         public string DateNote;
         public int DateTries;
         public float NextDate;
@@ -100,6 +104,7 @@ namespace FozzysModChecker
                 if (Plugin.MotionChecks.Value && dt < 0.5f) Motion(dt);
                 else foreach (var t in Present) t.HasPos = false;
             }
+            if (Plugin.MotionChecks.Value) foreach (var t in Present) WatchMoves(t, now);
             if (Plugin.MotionChecks.Value && now >= nextArms) { float dt = now - lastArms; lastArms = now; nextArms = now + ArmsEvery; WatchArms(dt); }
         }
 
@@ -136,6 +141,78 @@ namespace FozzysModChecker
         }
 
         readonly HashSet<string> dateErrors = new HashSet<string>();
+
+        static readonly System.Reflection.FieldInfo Packets = AccessTools.Field(typeof(VRRig), "velocityHistoryList");
+        static readonly System.Reflection.MethodInfo PacketCount = AccessTools.PropertyGetter(Packets.FieldType, "Count"), PacketAt = AccessTools.Method(Packets.FieldType, "get_Item", new[] { typeof(int) });
+        static readonly object[] Newest = { 0 };
+#if SELFTEST
+        internal static float TestCap;
+#endif
+        static readonly Collider[] nearby = new Collider[24];
+
+        internal void WatchMoves(Tracked t, float now)
+        {
+            var rig = t.Rig;
+            if (rig == null || !rig.gameObject.activeInHierarchy) { t.Moves.Break(); return; }
+            Vector3 p = rig.syncPos, lh = rig.leftHand.syncPos, rh = rig.rightHand.syncPos;
+            if (p == t.PacketPos && lh == t.PacketLeft && rh == t.PacketRight) return;
+            t.PacketPos = p; t.PacketLeft = lh; t.PacketRight = rh;
+            object packets = Packets.GetValue(rig);
+            if (packets == null || (int)PacketCount.Invoke(packets, null) == 0) return;
+            double sent = ((VRRig.VelocityTime)PacketAt.Invoke(packets, Newest)).time;
+            if (sent == t.LastPacket) return;
+            t.LastPacket = sent;
+            float size = rig.scaleFactor;
+            if (rig.grabbedRopeIndex != -1 || size < 0.95f || size > 1.05f || rig.hoverboardVisual != null && rig.hoverboardVisual.IsHeld) t.RestUntil = now + 2f;
+            float cap = JumpCap(rig.Creator);
+#if SELFTEST
+            if (TestCap > 0f) cap = TestCap;
+#endif
+            if (cap >= t.CapHeld || now > t.CapUntil) { t.CapHeld = cap; t.CapUntil = now + 3f; }
+            if (now < t.RestUntil) { t.Moves.Break(); return; }
+            Vector3 l = p + rig.syncRotation * lh, r = p + rig.syncRotation * rh;
+            if (t.Moves.SpeedSurface == null) t.Moves.SpeedSurface = Slippery;
+            Report(t, t.Moves.Add(new Spot { T = sent, X = p.x, Y = p.y, Z = p.z, LX = l.x, LY = l.y, LZ = l.z, RX = r.x, RY = r.y, RZ = r.z }, t.CapHeld));
+        }
+
+        static bool Slippery(Spot s)
+        {
+            var player = GorillaLocomotion.GTPlayer.Instance;
+            return player != null && (Slippery(player, new Vector3(s.LX, s.LY, s.LZ)) || Slippery(player, new Vector3(s.RX, s.RY, s.RZ)));
+        }
+
+        static bool Slippery(GorillaLocomotion.GTPlayer player, Vector3 at)
+        {
+            int n = Physics.OverlapSphereNonAlloc(at, 0.45f, nearby, player.locomotionEnabledLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (nearby[i].attachedRigidbody != null) return true;
+                var s = nearby[i].GetComponent<GorillaSurfaceOverride>();
+                if (s != null && (s.extraVelMaxMultiplier > 1.01f || s.slidePercentageOverride > 0.1f)) return true;
+            }
+            return false;
+        }
+
+        const float NoCap = 100f;
+
+        static float JumpCap(NetPlayer p)
+        {
+            var g = GorillaGameManager.instance;
+            if (g == null || p == null || g.slowJumpLimit < 1f) return NoCap;
+            string mode = g.GameType().ToString();
+            if (mode == "Casual") return g.slowJumpLimit;
+            var tag = g as GorillaTagManager;
+            if (tag != null && (mode == "Infection" || mode == "InfectionCompetitive"))
+            {
+                if (tag.isCurrentlyTag) return tag.currentIt == p ? g.fastJumpLimit : g.slowJumpLimit;
+                if (!tag.currentInfected.Contains(p)) return g.slowJumpLimit;
+                var playing = GorillaGameModes.GameMode.ParticipatingPlayers;
+                int all = playing == null ? 0 : playing.Count, caught = Math.Max(1, tag.currentInfected.Count - 1);
+                return all < 3 ? g.fastJumpLimit : Mathf.Clamp(g.slowJumpLimit + (g.fastJumpLimit - g.slowJumpLimit) / (all - 1) * (all - caught), g.slowJumpLimit, g.fastJumpLimit);
+            }
+            if (mode == "HuntDown" || mode == "Paintbrawl" || mode == "Ambush" || mode == "FreezeTag" || mode == "PropHunt") return Mathf.Max(8.5f, g.fastJumpLimit);
+            return NoCap;
+        }
 
         void WatchArms(float dt)
         {
@@ -192,7 +269,7 @@ namespace FozzysModChecker
             foreach (var t in Present)
             {
                 t.Data.Detections.RemoveAll(d => d.Name != "Name changed in the room");
-                t.Motion = new MotionTracker(); t.Arms = new ArmTracker(); t.HasPos = false;
+                t.Motion = new MotionTracker(); t.Arms = new ArmTracker(); t.Moves.Reset(); t.HasPos = false;
                 t.Data.TopSpeed = t.Data.TopReach = 0; t.UnownedScans = 0; t.Beats.Clear();
                 if (t.DateNote == "Service is busy") { t.DateNote = null; t.DateTries = 0; t.NextDate = 0; t.AskedDate = false; }
             }
