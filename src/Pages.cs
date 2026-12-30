@@ -10,6 +10,8 @@ namespace FozzysModChecker
         string page = "Detections";
         int scroll;
         Tracked selected;
+        Record opened;
+        string onlyId, group;
         bool wasButton;
         float nextRefresh, refreshed = -9f;
 
@@ -35,6 +37,8 @@ namespace FozzysModChecker
 
 #if SELFTEST
         public void TestGo(string p) { Go(p); nextRefresh = 0; }
+        public void TestGroup(string g) { group = g; TestGo("Group"); }
+        public void TestOpen(Record r) { opened = r; TestGo("Details"); }
 #endif
         public void OpenPlayer(Tracked t)
         {
@@ -149,6 +153,7 @@ namespace FozzysModChecker
                     rows.Add(Do("Save whole lobby", lobby.Present.Count + " players", () => { if (lobby.Present.Count > 0) lobby.Save(lobby.Present.ToArray(), "lobby"); }));
                     if (selected != null) rows.Add(Do("Save selected", Clean.Text(selected.Data.Name, 14), () => lobby.Save(new[] { selected }, selected.Data.Name)));
                     rows.Add(Toggle("Auto save cheaters", Plugin.AutoEvidence));
+                    if (selected != null) rows.Add(Do("Why flagged", Clean.Text(selected.Data.Name, 14), () => { onlyId = selected.Data.UserId; Go("History"); }));
                     break;
                 case "Room":
                     slots = 1;
@@ -160,6 +165,18 @@ namespace FozzysModChecker
                 case "Lobby log":
                     LogPage(rows, out text, out slots);
                     break;
+                case "Detectors":
+                    DetectorPage(rows, out text, out slots);
+                    break;
+                case "Group":
+                    GroupPage(rows, out text, out slots, out heading);
+                    break;
+                case "History":
+                    HistoryPage(rows, out text, out slots, out heading);
+                    break;
+                case "Details":
+                    DetailPage(rows, out text, out slots, out heading);
+                    break;
                 case "Customize":
                     Customize(rows);
                     break;
@@ -167,8 +184,9 @@ namespace FozzysModChecker
                     var sig = c.Signatures;
                     slots = 2;
                     text = "<size=125%>" + sig.DetectorCount + " detectors</size>\nDetects " + sig.ModCount + " mods and menus\n" + (sig.Count + sig.IdCount) + " tags, " + (sig.NameCount + sig.WordCount) + " names\n"
-                        + sig.MessageCount + " messages, " + Signatures.Checks.Length + " checks";
+                        + sig.MessageCount + " messages, " + Signatures.Checks.Length + " checks\n" + ActionReader.Actions.Length + " game actions watched";
                     rows.Add(Do("Join the Discord", Plugin.JustOpened ? "Opened on your PC" : "Opens on your PC", Plugin.OpenInvite));
+                    rows.Add(Do("Detectors", (Watch.All.Length - Watch.OffCount) + " of " + Watch.All.Length + " on", () => Go("Detectors")));
                     rows.Add(Toggle("Name tags", Plugin.NameTags));
                     rows.Add(Toggle("Alerts", Plugin.Alerts));
                     rows.Add(Toggle("Hidden mod checks", Plugin.MotionChecks));
@@ -194,7 +212,7 @@ namespace FozzysModChecker
                 view.Add(new Row("Next page", (scroll + 1) + " / " + pageCount, Color.white, () => scroll++));
             }
             c.View.SetRefresh(page == "Detections" || page == "Players" || page == "Mod list" || page == "Player", Time.unscaledTime - refreshed < 1.5f ? "DONE" : "REFRESH");
-            c.View.Set(page == "Player" || page == "Report" ? "Players" : page == "Themes" || page == "Shaders" ? "Customize" : page, heading, text, slots, view, grid);
+            c.View.Set(page == "Player" || page == "Report" ? "Players" : page == "Themes" || page == "Shaders" ? "Customize" : page == "Detectors" || page == "Group" ? "Settings" : page == "History" || page == "Details" ? "Lobby log" : page, heading, text, slots, view, grid);
             Side();
         }
 
@@ -241,6 +259,8 @@ namespace FozzysModChecker
                 float cap = c.Lobby.SpeedCap, limit = ArmTracker.Limit;
                 sb.Append("\n<b>SPEED</b> (cap ").Append(cap.ToString("0.0")).Append(")\nNow ").Append(selected.Motion.Speed.ToString("0.0")).Append("  Top ").Append(Paint(d.TopSpeed > cap * 1.15f + 0.4f ? Ui.Yellow : Color.white, d.TopSpeed.ToString("0.0")))
                   .Append("\n\n<b>ARMS</b> (limit ").Append(limit.ToString("0.00")).Append(" m)\n").Append(Paint(selected.Arms.Lost ? Ui.Yellow : Ui.Green, selected.Arms.Tracking)).Append("\nLongest ").Append(Paint(limit > 0 && d.TopReach > limit ? Ui.Yellow : Color.white, d.TopReach.ToString("0.00") + " m")).Append(' ');
+                float times; int scale = selected.Arms.Guess(out times);
+                sb.Append("\n\n<b>WORLD SCALE</b>\n").Append(scale == 0 ? "Checking..." : scale == 1 ? Paint(Ui.Green, "Looks normal") : Paint(Ui.Yellow, (scale == 3 ? "Likely, at least " + times.ToString("0.0") + "x" : "Maybe, or long arms")));
                 if (selected.Badge != null) sb.Append("\n\n").Append(Paint(Ui.Yellow, selected.Badge));
                 c.View.SetSide(Plugin.SidePanel.Value, Clean.Text(d.Name, 14), sb.ToString());
                 return;
@@ -324,6 +344,80 @@ namespace FozzysModChecker
             var part = log.GetRange(scroll * Per, Math.Min(Per, log.Count - scroll * Per));
             text = part.Count == 0 ? "Nothing yet." : string.Join("\n", part.ToArray());
             rows.Add(new Row("Older", (scroll + 1) + " / " + pages, Color.white, () => scroll++));
+            rows.Add(Do("Detection history", c.Lobby.History.Count + " saved", () => { onlyId = null; Go("History"); }));
+        }
+
+        void DetectorPage(List<Row> rows, out string text, out int slots)
+        {
+            slots = 1;
+            text = (Watch.All.Length - Watch.OffCount) + " of " + Watch.All.Length + " on";
+            bool all = Watch.OffCount == 0;
+            rows.Add(new Row("All detectors", all ? "On" : "Turn all on", all ? Ui.Green : Ui.Yellow, () => c.Lobby.SetDetectors(Watch.FlipAll())) { Look = all ? Look.On : Look.Button });
+            var hits = new Dictionary<string, int>();
+            foreach (var t in c.Lobby.Present)
+                foreach (var d in t.Data.Detections) { int n; string by = Watch.DetectorOf(d); hits.TryGetValue(by, out n); hits[by] = n + 1; }
+            foreach (string name in Watch.Groups)
+            {
+                string one = name; int total = 0, on = 0, found = 0, n;
+                foreach (string d in Watch.All) if (Watch.GroupOf(d) == one) { total++; if (Watch.On(d)) on++; if (hits.TryGetValue(d, out n)) found += n; }
+                rows.Add(new Row(one, on + " of " + total + " on" + (found > 0 ? ", " + found + " found" : ""), on == 0 ? Ui.Red : found > 0 ? Ui.Yellow : Ui.Green, () => { group = one; Go("Group"); }) { Look = Look.Tile });
+            }
+        }
+
+        void GroupPage(List<Row> rows, out string text, out int slots, out string heading)
+        {
+            slots = 1; heading = "Detectors"; int on = 0, total = 0;
+            var hits = new HashSet<string>();
+            foreach (var t in c.Lobby.Present) foreach (var d in t.Data.Detections) hits.Add(Watch.DetectorOf(d));
+            foreach (string name in Watch.All)
+            {
+                if (Watch.GroupOf(name) != group) continue;
+                string one = name; bool live = Watch.On(one); total++; if (live) on++;
+                rows.Add(new Row(one, live ? hits.Contains(one) ? "On, found" : "On" : "Off", live ? Ui.Green : Ui.Red, () => c.Lobby.SetDetectors(Watch.Flip(one))) { Look = live ? Look.On : Look.Button });
+            }
+            bool all = on == total;
+            rows.Insert(0, new Row("This group", all ? "Turn all off" : "Turn all on", all ? Ui.Green : Ui.Yellow, () => c.Lobby.SetDetectors(Watch.FlipGroup(group, !all))));
+            rows.Add(Do("Back", "Go back", () => Go("Detectors")));
+            text = group + "\n" + on + " of " + total + " on";
+        }
+
+        void HistoryPage(List<Row> rows, out string text, out int slots, out string heading)
+        {
+            slots = 1; heading = "History";
+            foreach (var r in c.Lobby.History)
+            {
+                if (onlyId != null && r.UserId != onlyId) continue;
+                var one = r;
+                rows.Add(new Row(Clean.Text(r.Who, 12) + ": " + Clean.Text(r.Found.Name, 24), r.Time.ToString("HH:mm:ss") + "  " + Watch.StageOf(r.Found), Ui.SeverityColor((int)r.Found.Severity), () => { opened = one; Go("Details"); }) { Look = Look.Tile });
+            }
+            var who = onlyId == null || selected == null || selected.Data.UserId != onlyId ? null : selected;
+            text = who != null ? Clean.Text(who.Data.Name, 14) + "\n" + Watch.Verdict(who.Data.Detections) : rows.Count == 0 ? "Nothing found yet." : rows.Count + " found since you started";
+            if (rows.Count > 0 && who == null) rows.Add(new Row("Clear history", "Empties this list", Ui.Red, () => { c.Lobby.History.Clear(); scroll = 0; }) { Look = Look.Danger });
+            rows.Add(Do("Back", "Go back", () => Go(who != null ? "Evidence" : "Lobby log")));
+        }
+
+        void DetailPage(List<Row> rows, out string text, out int slots, out string heading)
+        {
+            slots = 5; heading = "Details";
+            if (opened == null) { text = "Pick one from the history."; rows.Add(Do("Back", "Go back", () => Go("History"))); return; }
+            var d = opened.Found;
+            text = Clean.Text(opened.Who, 14) + "  " + opened.Time.ToString("HH:mm:ss") + "\n" + Paint(Ui.SeverityColor((int)d.Severity), Clean.Text(d.Name, 34)) + "\n" + Watch.StageOf(d) + "\nHow sure: " + Watch.SureOf(d)
+                + "\n\n<size=85%>" + Wrap(Clean.Text(d.Reason, 290), 36) + "</size>";
+            var t = c.Lobby.Present.Find(x => x.Data.UserId == opened.UserId);
+            rows.Add(t == null ? new Row("Open player", "Not in this room", Ui.Red, () => { }) : Do("Open player", Clean.Text(t.Data.Name, 14), () => OpenPlayer(t)));
+            rows.Add(Do("Back", "Go back", () => Go("History")));
+        }
+
+        static string Wrap(string s, int width)
+        {
+            var sb = new System.Text.StringBuilder(); int line = 0;
+            foreach (string word in s.Split((char)32))
+            {
+                if (line > 0 && line + word.Length + 1 > width) { sb.Append((char)10); line = 0; }
+                else if (line > 0) { sb.Append((char)32); line++; }
+                sb.Append(word); line += word.Length;
+            }
+            return sb.ToString();
         }
 
         void Customize(List<Row> rows)

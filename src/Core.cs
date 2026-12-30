@@ -142,19 +142,27 @@ namespace FozzysModChecker
             "asteroidmenu", "Asteroid", "eyerockmenu", "Eye Rock", "genesismenu", "ShibaGT Genesis", "chqser", "Chqser", "hiddenmenu", "Hidden Menu", "r3menu", "R3 Menu"
         };
 
-        public static readonly string[] Checks =
+        public static readonly string[] Checks = Every();
+        static string[] Every()
+        {
+            var list = new List<string>(Own);
+            list.AddRange(ReportReader.All); list.AddRange(TamperReader.All); list.AddRange(ChannelReader.Names); list.Add(ActionReader.Repeats); list.Add(ActionReader.Strange); list.Add(ArmTracker.WorldScale);
+            return list.ToArray();
+        }
+        static string[] Own { get { return new[]
         {
             "Speed Boost", "Pull Mod", "Over the speed cap", "Extreme speed", "Long arms / world scale", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
             "Name too long", "Empty name", "Name changed in the room", "Impossible color", "Impossible FPS", "Property flood", "Unknown property",
-            BypassReader.LowGravity, BypassReader.Teleporting, BypassReader.Walls, BypassReader.FarTags, BypassReader.Outside, BypassReader.Wiped, BypassReader.Missing, BypassReader.Hidden
-        };
+            BypassReader.LowGravity, BypassReader.Teleporting, BypassReader.Walls, BypassReader.FarTags, BypassReader.Outside, BypassReader.Wiped, BypassReader.Missing, BypassReader.Hidden,
+            TrafficReader.Platforms, TrafficReader.Projectiles, TrafficReader.Rig, TrafficReader.Flood, TrafficReader.FakeHost, TrafficReader.Deletes, TrafficReader.Objects, TrafficReader.Info, Watch.FrozenFps, Watch.Colors
+        }; } }
         static readonly string[] EventCommands = { "rig", "platformSpawn", "platformDespawn", "sendProjectile", "sendSnowball" };
 
         public int NameCount { get { return MenuNames.Length / 2 + Library.TitleCount; } }
         public int IdCount { get { return Library.IdCount; } }
         public int WordCount { get { return MenuWords.Length; } }
         public int MessageCount { get { return EventCommands.Length + 1; } }
-        public int DetectorCount { get { return Count + IdCount + NameCount + WordCount + MessageCount + Checks.Length; } }
+        public int DetectorCount { get { return Count + IdCount + NameCount + WordCount + MessageCount + Checks.Length + ActionReader.Actions.Length; } }
         public int ModCount
         {
             get
@@ -377,6 +385,23 @@ namespace FozzysModChecker
             }
         }
 
+        public const string WorldScale = "World scale", LongArms = "Long arms / world scale";
+        const int Enough = 600;
+        readonly int[] reach = new int[80];
+        int samples;
+        string named;
+        void Note(float d) { reach[Math.Min(reach.Length - 1, (int)(d / 0.05f))]++; samples++; }
+        float Usual { get { int sum = 0; for (int i = 0; i < reach.Length; i++) { sum += reach[i]; if (sum * 5 >= samples) return (i + 0.5f) * 0.05f; } return 0f; } }
+
+        public int Guess(out float times)
+        {
+            float l, r; times = 1f;
+            bool far = left.Steady(out l) & right.Steady(out r) && Math.Abs(l - r) <= Alike;
+            if (!far) return samples < Enough ? 0 : 1;
+            float top = (l + r) / 2; times = top / Limit;
+            return samples < Enough ? 0 : Usual / top < 0.48f ? 3 : 2;
+        }
+
         readonly Arm left = new Arm(), right = new Arm();
         float now;
         public float Top { get { return Math.Max(left.Top, right.Top); } }
@@ -391,10 +416,15 @@ namespace FozzysModChecker
             if (scale < 0.05f) scale = 1f;
             now += dt;
             bool a = left.Sample(now, dt, lx / scale, ly / scale, lz / scale), b = right.Sample(now, dt, rx / scale, ry / scale, rz / scale);
+            if (!Lost) { Note((float)Math.Sqrt(lx * lx + ly * ly + lz * lz) / scale); Note((float)Math.Sqrt(rx * rx + ry * ry + rz * rz) / scale); }
             float l, r;
             if (!a && !b || !left.Steady(out l) || !right.Steady(out r) || Math.Abs(l - r) > Alike) return null;
             int times = left.Count + right.Count;
-            return Signatures.Odd("Long arms / world scale", "Both hands swung out to about " + ((l + r) / 2).ToString("0.00") + " m from the head, " + times + " times in " + (int)Memory
+            float size;
+            int kind = Guess(out size);
+            if (kind == 0) return null;
+            if (named == null) named = kind == 3 ? WorldScale : LongArms;
+            return Signatures.Odd(named, (named == WorldScale ? "Every hand movement is bigger, not only the far ones, which fits world scale. Some long arm mods look the same. " : "") + "Both hands swung out to about " + ((l + r) / 2).ToString("0.00") + " m from the head, " + times + " times in " + (int)Memory
                 + " seconds. Normal is under " + Limit.ToString("0.00") + ". Frozen, jumping and lost hands are not counted. Stilts can also cause this");
         }
     }

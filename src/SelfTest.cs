@@ -139,6 +139,38 @@ namespace FozzysModChecker
             return last;
         }
 
+        static IEnumerator DetectorTest(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            yield return Flat(c);
+            var hm = Camera.main.transform; Plugin.MenuHold.Value = Plugin.HoldFloat; var l = c.Lobby; l.History.Clear(); string before = Plugin.DetectorsOff.Value;
+            rt = new RenderTexture(900, 1100, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var go = new GameObject("TestEye"); eye = go.AddComponent<Camera>(); eye.enabled = false; eye.targetTexture = rt; eye.fieldOfView = 50; eye.nearClipPlane = 0.02f; eye.stereoTargetEye = StereoTargetEyeMask.None; eye.cullingMask = Camera.main.cullingMask;
+            go.AddComponent<UniversalAdditionalCameraData>().allowXRRendering = false;
+            Hand = new GameObject("TestHand").transform; Hand.position = hm.position + hm.forward * 0.45f; Hand.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(hm.forward, Vector3.up));
+            var me = GorillaTagger.Instance.offlineVRRig; var t = Fake("BANANABOB", me); l.SetDetectors(""); l.Present.Add(t);
+            var s = new Signatures(); l.Report(t, s.MatchKey("iisStupidMenu")); l.Report(t, s.MatchKey("iisStupidMenu")); l.Report(t, Signatures.Odd("Speed Boost", "Keeps pushing off at about 8.2 m/s. The game stops this player at 6.5. Seen over 41 pushes. Read from movement, so watch them before you report")); l.Report(t, s.MatchKey("GrateVersion"));
+            var traffic = new TrafficReader(); traffic.Command("platformSpawn"); var got = new System.Collections.Generic.List<Detection>(); traffic.Second(got); foreach (var d in got) l.Report(t, d);
+            log.LogInfo("LOOK detectors: found " + t.Data.Detections.Count + " history " + l.History.Count + " verdict " + Watch.Verdict(t.Data.Detections));
+            l.SetDetectors(Watch.Flip("Speed Boost")); int left = t.Data.Detections.Count; l.Report(t, Signatures.Odd("Speed Boost", "x")); log.LogInfo("LOOK speed boost off: left " + left + " after new report " + t.Data.Detections.Count + " saved [" + Plugin.DetectorsOff.Value + "]");
+            l.SetDetectors(Watch.FlipAll()); log.LogInfo("LOOK all on again: off " + Watch.OffCount); l.SetDetectors(Watch.FlipAll()); l.Report(t, s.MatchKey("iisStupidMenu")); log.LogInfo("LOOK all off: found " + t.Data.Detections.Count); l.SetDetectors("");
+            foreach (var r in l.History) t.Data.Detections.Add(r.Found);
+            c.View.Show(true); int shot = 1;
+            var hook = HarmonyLib.Harmony.GetPatchInfo(HarmonyLib.AccessTools.Method(typeof(MonkeAgent), "SendReport")); log.LogInfo("LOOK detectors: game check hook " + (hook != null && hook.Postfixes.Count > 0));
+            l.GameReport("creating rigs for someone else", t.Data.UserId); l.GameReport("creating rigs for someone else", "nobody"); log.LogInfo("LOOK detectors: game check found " + t.Data.Detections.Exists(x => x.Name == "Fake player bodies"));
+            Func<object[], ExitGames.Client.Photon.Hashtable> bag = kv => { var h = new ExitGames.Client.Photon.Hashtable(); for (int i = 0; i < kv.Length; i += 2) h[kv[i]] = kv[i + 1]; return h; };
+            Func<int, string> found2 = actor => { var o = new System.Collections.Generic.List<Detection>(); l.TestTraffic(actor).Tamper.Second(o); return string.Join(", ", o.ConvertAll(x => x.Name).ToArray()); };
+            l.Changed(901, 901, bag(new object[] { "genesis", 1, "didTutorial", true })); log.LogInfo("LOOK tamper fair: [" + found2(901) + "]");
+            l.Changed(902, 902, bag(new object[] { "genesis", null, "void", null })); log.LogInfo("LOOK tamper bypass: [" + found2(902) + "]");
+            l.Changed(903, 904, bag(new object[] { "genesis", 1 })); log.LogInfo("LOOK tamper framer: [" + found2(903) + "] victim [" + found2(904) + "] victim blamed " + l.TestTold(904, "genesis"));
+            l.Changed(905, 901, bag(new object[] { "genesis", null })); log.LogInfo("LOOK tamper eraser: [" + found2(905) + "] still remembered " + l.TestTold(901, "genesis"));
+            l.Changed(904, 904, bag(new object[] { "genesis", null })); log.LogInfo("LOOK tamper victim cleaning up: [" + found2(904) + "]");
+            foreach (string g in new[] { "Movement", "Bypass and tampering" }) { c.Pages.TestGroup(g); yield return new WaitForSeconds(0.6f); yield return Shot(c.View.Root.transform, "s7-0" + g.Replace(" ", ""), 0, 0, 0.42f, Vector3.zero); }
+            foreach (string page in new[] { "Settings", "Detectors", "Lobby log", "History" }) { c.Pages.TestGo(page); yield return new WaitForSeconds(0.6f); yield return Shot(c.View.Root.transform, "s7-" + shot++ + page.Replace(" ", ""), 0, 0, 0.42f, Vector3.zero); }
+            c.Pages.TestOpen(l.History.Find(x => x.Found.Name == "Speed Boost")); yield return new WaitForSeconds(0.6f); yield return Shot(c.View.Root.transform, "s7-5details", 0, 0, 0.42f, Vector3.zero);
+            c.Pages.OpenPlayer(t); yield return new WaitForSeconds(0.6f); yield return Shot(c.View.Root.transform, "s7-6player", 0, 0, 0.6f, Vector3.right * 0.1f);
+            l.SetDetectors(before); l.Present.Clear(); l.History.Clear();
+        }
+
         static void BypassTest(Checker c, BepInEx.Logging.ManualLogSource log, VRRig rig, System.Reflection.MethodInfo add)
         {
             double clock = 90000; Vector3 home = VRRig.LocalRig.transform.position;
@@ -470,7 +502,7 @@ namespace FozzysModChecker
             Vector3 h0 = hm.position; Hand.position = h0 + level * new Vector3(-1.5f, 0.2f, 0.4f);
             float t0 = Time.time; while (Time.time - t0 < 6f) { float s = 0.5f + 0.5f * Mathf.Sin((Time.time - t0) * 5.2f); other.position = h0 + level * new Vector3(0.2f, -0.3f - 0.45f * s, 0.2f); yield return null; }
             log.LogInfo("NEW lost left hand, right hand swinging: flagged " + arms() + ", panel says " + a.Arms.Tracking);
-            t0 = Time.time; while (Time.time - t0 < 9f && !arms()) { float w = (Time.time - t0) * 4.8f; Hand.position = h0 + level * new Vector3(-0.2f, -0.45f - 0.45f * (1 + Mathf.Sin(w)), 0.1f); other.position = h0 + level * new Vector3(0.2f, -0.45f - 0.45f * (1 + Mathf.Sin(w + 3.1f)), 0.1f); yield return null; }
+            t0 = Time.time; while (Time.time - t0 < 20f && !arms()) { float w = (Time.time - t0) * 4.8f; Hand.position = h0 + level * new Vector3(-0.2f, -0.45f - 0.45f * (1 + Mathf.Sin(w)), 0.1f); other.position = h0 + level * new Vector3(0.2f, -0.45f - 0.45f * (1 + Mathf.Sin(w + 3.1f)), 0.1f); yield return null; }
             log.LogInfo("NEW both hands swinging to 1.35 m: flagged " + arms() + " after " + (Time.time - t0).ToString("0.0") + " s, reaches " + a.Arms.Reaches);
             Hand.position = h0 + level * new Vector3(-0.20f, -0.22f, 0.45f); other.position = h0 + level * new Vector3(0.25f, -0.4f, 0.2f);
             if (!c.Cam.Shown) c.Cam.Show(); c.Cam.TestIgnoreView = true; var cam = GameObject.Find("FozzyCameraView").GetComponent<Camera>(); var m = GameObject.Find("FozzyCamera").transform;
@@ -516,7 +548,7 @@ namespace FozzysModChecker
             dir = Path.Combine(Plugin.DataFolder, "selftest"); Directory.CreateDirectory(dir);
             var log = Plugin.Log;
             log.LogInfo("TEST shader=" + Ui.Solid.name + " urpUnlit=" + (Shader.Find("Universal Render Pipeline/Unlit") != null) + " arm=" + GorillaLocomotion.GTPlayer.Instance.maxArmLength + " rate=" + AudioSettings.outputSampleRate + " head=" + Camera.main.transform.position + " cap=" + c.Lobby.SpeedCap);
-            if (Environment.GetEnvironmentVariable("FOZZY_LOOK") == "bypass") { yield return new WaitForSeconds(3f); try { MoveTest(c, log); } catch (Exception e) { log.LogError("LOOK moves failed " + e); } log.LogInfo("LOOK done"); yield return new WaitForSeconds(0.5f); Application.Quit(); yield break; }
+            if (Environment.GetEnvironmentVariable("FOZZY_LOOK") == "bypass") { yield return new WaitForSeconds(3f); Plugin.MotionChecks.Value = true; if (Environment.GetEnvironmentVariable("FOZZY_MENU") != "1") try { MoveTest(c, log); } catch (Exception e) { log.LogError("LOOK moves failed " + e); } yield return DetectorTest(c, log); log.LogInfo("LOOK done"); yield return new WaitForSeconds(0.5f); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_FLY") == "1") { yield return FlyTest(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_SHADE") == "1") { yield return Shade(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_REC") == "1") { yield return Rec(c, log); Application.Quit(); yield break; }

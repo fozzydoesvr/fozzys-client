@@ -8,12 +8,12 @@ using UnityEngine;
 
 namespace FozzysModChecker
 {
-    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.3")]
+    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NameTags, Alerts, Gun, AutoEvidence, MotionChecks, Sounds, SidePanel, Mini, AccountDates, CamAtComputer, CamLevel, CamTall, PurpleSigns, UpdateBoard, UserCounter;
-        internal static ConfigEntry<string> MenuButton, Theme, Shader, MenuHold, Discord, CounterUrl;
+        internal static ConfigEntry<string> MenuButton, Theme, Shader, MenuHold, Discord, CounterUrl, DetectorsOff;
         internal static ConfigEntry<float> GunPitch, MenuTilt, PalmTilt, MenuSize, CamFov, CamNear, CamVoice;
         internal static ConfigEntry<int> CamSmooth, CamHeight, CamFps;
         internal const string HoldInPalm = "In your palm", HoldFloat = "Floating";
@@ -76,6 +76,7 @@ namespace FozzysModChecker
             Alerts = Config.Bind("Features", "Alerts", true, "Pop-up when a player is detected.");
             Gun = Config.Bind("Features", "ScanGun", false, "Hold right grip to aim, right trigger to select a player.");
             AutoEvidence = Config.Bind("Features", "AutoEvidence", true, "Save a report and screenshot the first time a cheat signature is seen on a player.");
+            DetectorsOff = Config.Bind("Features", "DetectorsOff", "", "Detectors you turned off in the menu, separated by semicolons.");
             MotionChecks = Config.Bind("Features", "MotionChecks", true, "Name speed boosts and pull mods, and catch hidden mods by what they do: low gravity, teleporting, going through walls, tagging from far away and impossible speed or reach.");
             DataFolder = Path.Combine(Paths.BepInExRootPath, "FozzysModChecker");
 

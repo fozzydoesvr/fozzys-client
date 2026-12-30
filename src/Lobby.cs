@@ -15,7 +15,7 @@ namespace FozzysModChecker
     {
         public EvidenceSubject Data = new EvidenceSubject();
         public VRRig Rig;
-        public bool Present = true, AutoSaved, Reported;
+        public bool Present = true, AutoSaved, Reported, Faker;
         public int UnownedScans;
         public MotionTracker Motion = new MotionTracker();
         public ArmTracker Arms = new ArmTracker();
@@ -23,6 +23,8 @@ namespace FozzysModChecker
         public BypassReader Hiding = new BypassReader();
         public readonly HashSet<string> Signs = new HashSet<string>();
         public int LackScans;
+        public readonly StillReader Still = new StillReader();
+        public readonly ReportReader Caught = new ReportReader();
         public double LastPacket;
         public Vector3 PacketPos, PacketLeft, PacketRight;
         public float CapUntil, CapHeld, RestUntil;
@@ -70,9 +72,25 @@ namespace FozzysModChecker
         {
             owner = c;
             PhotonNetwork.NetworkingClient.EventReceived += OnEvent;
-            listening = this;
+            listening = this; Watch.Load(Plugin.DetectorsOff.Value);
             try { new Harmony("com.fozzy.modchecker.tags").Patch(AccessTools.Method(typeof(GorillaTagManager), "HandleTagBroadcast", new[] { typeof(NetPlayer), typeof(NetPlayer) }), postfix: new HarmonyMethod(typeof(Lobby), "AfterTag")); }
             catch (Exception ex) { Plugin.Log.LogWarning("Far tag check is off: " + ex.Message); }
+            try { new Harmony("com.fozzy.modchecker.reports").Patch(AccessTools.Method(typeof(MonkeAgent), "SendReport", new[] { typeof(string), typeof(string), typeof(string) }), postfix: new HarmonyMethod(typeof(Lobby), "AfterReport")); }
+            catch (Exception ex) { Plugin.Log.LogWarning("The game cheat checks are off: " + ex.Message); }
+        }
+
+        static void AfterReport(string susReason, string susId)
+        {
+            try { listening.GameReport(susReason, susId); }
+            catch (Exception) { }
+        }
+
+        internal void GameReport(string reason, string id)
+        {
+            float now = Time.unscaledTime;
+            if (string.IsNullOrEmpty(id) || now - roomSince < 10f) return;
+            var t = Present.Find(x => x.Data.UserId == id);
+            if (t != null) Report(t, t.Caught.Add(reason, now));
         }
 
         static Lobby listening;
@@ -112,6 +130,79 @@ namespace FozzysModChecker
             if (!Signatures.LooksVanilla(same, Present.Count)) Report(t, found);
         }
 
+        readonly Dictionary<int, HashSet<string>> planted = new Dictionary<int, HashSet<string>>();
+
+        bool Planted(int actor, string key) { HashSet<string> fake; return planted.TryGetValue(actor, out fake) && fake.Contains(key); }
+
+        int KnownMods(System.Collections.IEnumerable keys)
+        {
+            var names = new HashSet<string>();
+            foreach (object k in keys) { var d = k is string && !Signatures.IsVanilla((string)k) ? owner.Signatures.MatchKey((string)k) : null; if (d != null && d.UnknownKey == null) names.Add(d.Name); }
+            return names.Count;
+        }
+
+        internal void Changed(int by, int actor, System.Collections.IDictionary info)
+        {
+            if (info == null || actor <= 0) return;
+            HashSet<string> had, fake;
+            told.TryGetValue(actor, out had);
+            int wiped = 0, put = 0, rest = 0;
+            if (by <= 0 || by == actor)
+            {
+                var gone = new List<string>();
+                planted.TryGetValue(actor, out fake);
+                foreach (System.Collections.DictionaryEntry kv in info)
+                {
+                    string key = kv.Key as string;
+                    if (key == null) continue;
+                    if (kv.Value == null && !(fake != null && fake.Contains(key))) gone.Add(key);
+                    else if (kv.Value != null && fake != null) fake.Remove(key);
+                }
+                TrafficOf(actor).Tamper.Own(KnownMods(gone));
+                ReadInfo(actor, info);
+                return;
+            }
+            if (!planted.TryGetValue(actor, out fake)) planted[actor] = fake = new HashSet<string>();
+            foreach (System.Collections.DictionaryEntry kv in info)
+            {
+                string key = kv.Key as string;
+                if (key == null) continue;
+                var d = Signatures.IsVanilla(key) ? null : owner.Signatures.MatchKey(key);
+                if (d == null || d.UnknownKey != null) rest++; else if (kv.Value == null) wiped++; else put++;
+                if (kv.Value != null && (had == null || !had.Contains(key)) && fake.Count < 1500) fake.Add(key);
+            }
+            var me = PhotonNetwork.LocalPlayer;
+            if (me == null || by != me.ActorNumber) TrafficOf(by).Tamper.Other(wiped, put, rest);
+        }
+
+        Photon.Realtime.LoadBalancingClient talking;
+        void ListenToVoice()
+        {
+            var v = Photon.Voice.PUN.PhotonVoiceNetwork.Instance;
+            var next = v == null ? null : v.Client as Photon.Realtime.LoadBalancingClient;
+            if (next == talking) return;
+            if (talking != null) talking.EventReceived -= VoiceEvent;
+            talking = next;
+            if (next != null) next.EventReceived += VoiceEvent;
+        }
+
+        void VoiceEvent(EventData e)
+        {
+            try
+            {
+                if (e.Code != 202 || e.Sender <= 0 || talking == null || talking.CurrentRoom == null || Time.unscaledTime - roomSince < 10f) return;
+                var p = talking.CurrentRoom.GetPlayer(e.Sender);
+                if (p == null || p.IsLocal || string.IsNullOrEmpty(p.UserId)) return;
+                var t = Present.Find(x => x.Data.UserId == p.UserId);
+                if (t != null) TrafficOf(t.Data.Actor).Tamper.Voice();
+            }
+            catch (Exception) { }
+        }
+
+#if SELFTEST
+        internal TrafficReader TestTraffic(int actor) { return TrafficOf(actor); }
+        internal bool TestTold(int actor, string key) { HashSet<string> had; return told.TryGetValue(actor, out had) && had.Contains(key); }
+#endif
         internal void ReadInfo(int actor, System.Collections.IDictionary info)
         {
             if (actor <= 0 || info == null) return;
@@ -121,7 +212,7 @@ namespace FozzysModChecker
             foreach (System.Collections.DictionaryEntry kv in info)
             {
                 string key = kv.Key as string;
-                if (key == null || Signatures.IsVanilla(key)) continue;
+                if (key == null || Signatures.IsVanilla(key) || Planted(actor, key)) continue;
                 if (had.Count < 60) had.Add(key);
                 if (kv.Value == null && gone.Count < 60) gone.Add(key);
             }
@@ -157,8 +248,57 @@ namespace FozzysModChecker
             if (t.LackScans >= 45) Report(t, BypassReader.MissingInfo(lacks));
         }
 
+        public readonly List<Record> History = new List<Record>();
+        readonly Dictionary<int, TrafficReader> traffic = new Dictionary<int, TrafficReader>();
+        readonly List<Detection> fresh = new List<Detection>();
+        int host;
+        float hostSince, roomSince;
+
+        TrafficReader TrafficOf(int actor)
+        {
+            TrafficReader r;
+            if (!traffic.TryGetValue(actor, out r)) traffic[actor] = r = new TrafficReader();
+            return r;
+        }
+
+        void Traffic(EventData e)
+        {
+            if (e.Sender <= 0 || e.Code == 201 || e.Code == 206 || e.Code == 254 || e.Code == 255) return;
+            var room = PhotonNetwork.CurrentRoom; float now = Time.unscaledTime;
+            if (room == null || PhotonNetwork.LocalPlayer != null && e.Sender == PhotonNetwork.LocalPlayer.ActorNumber) return;
+            if (room.MasterClientId != host) { host = room.MasterClientId; hostSince = now; }
+            if (now - roomSince < 10f || Room.Length == 0) return;
+            var r = TrafficOf(e.Sender);
+            r.Channels.Hit(e.Code);
+            if (e.Code == 202) r.Spawn();
+            if (e.Code == 253) { r.Update(); return; }
+            if (e.Code == 200) r.Call();
+            if (e.Code == 203) { r.Tamper.Kicks++; return; }
+            if (e.Code != 200 && e.Code != 202 && e.Code != 204 && e.Code != 207) return;
+            var data = e.CustomData as ExitGames.Client.Photon.Hashtable;
+            if (e.Sender == host || now - hostSince < 5f || data == null) return;
+            object value;
+            if (e.Code == 202) { if (data.TryGetValue((byte)7, out value) && value is int && (int)value / 1000 != e.Sender) r.Tamper.Spawned++; return; }
+            if (e.Code == 204) { if (data.TryGetValue((byte)0, out value) && value is int && (int)value / 1000 != e.Sender) r.Deleted++; return; }
+            if (e.Code == 207) { if (data.TryGetValue((byte)0, out value) && value is int && (int)value != e.Sender) r.Deleted++; return; }
+            string name = null;
+            var list = PhotonNetwork.PhotonServerSettings.RpcList;
+            if (data.TryGetValue((byte)5, out value) && value is byte && (byte)value < list.Count) name = list[(byte)value];
+            else if (data.TryGetValue((byte)3, out value)) name = value as string;
+            if (name == "RPC_BroadcastTag") r.FakeHosts++;
+            if (name != null && (ActionReader.IsKnown(name) || !list.Contains(name))) r.Acts.Hit(name);
+        }
+
+        public void SetDetectors(string saved)
+        {
+            Plugin.DetectorsOff.Value = saved;
+            Watch.Load(saved);
+            foreach (var t in Present) t.Data.Detections.RemoveAll(d => !Watch.On(Watch.DetectorOf(d)));
+        }
+
         void OnEvent(EventData e)
         {
+            try { Traffic(e); } catch (Exception) { }
             if (e.Sender > 0 && Signatures.StrangeEvent(e.Code))
             {
                 HashSet<byte> codes;
@@ -171,8 +311,8 @@ namespace FozzysModChecker
                 try
                 {
                     object who, info;
-                    if (e.Code == 253) { if (e.Parameters.TryGetValue(253, out who) && who is int && e.Parameters.TryGetValue(251, out info)) ReadInfo((int)who, info as System.Collections.IDictionary); }
-                    else if (e.Sender > 0 && e.Parameters.TryGetValue(249, out info)) { told.Remove(e.Sender); erased.Remove(e.Sender); ReadInfo(e.Sender, info as System.Collections.IDictionary); }
+                    if (e.Code == 253) { if (e.Parameters.TryGetValue(253, out who) && who is int && e.Parameters.TryGetValue(251, out info)) Changed(e.Sender, (int)who, info as System.Collections.IDictionary); }
+                    else if (e.Sender > 0 && e.Parameters.TryGetValue(249, out info)) { told.Remove(e.Sender); erased.Remove(e.Sender); planted.Remove(e.Sender); ReadInfo(e.Sender, info as System.Collections.IDictionary); }
                 }
                 catch (Exception) { }
                 return;
@@ -182,7 +322,7 @@ namespace FozzysModChecker
             {
                 var data = e.CustomData as object[];
                 var d = data == null || data.Length == 0 ? null : Signatures.MatchEvent(e.Code, data[0] as string);
-                if (d != null) heard[e.Sender] = d;
+                if (d != null) { heard[e.Sender] = d; TrafficOf(e.Sender).Command(data[0] as string); }
             }
             catch (Exception) { }
         }
@@ -434,7 +574,7 @@ namespace FozzysModChecker
                 Present.Clear();
                 known.Clear();
                 heard.Clear(); strange.Clear(); told.Clear(); erased.Clear(); myself.Reset();
-                Room = room;
+                Room = room; roomSince = Time.unscaledTime; traffic.Clear(); planted.Clear();
                 AddLog(room.Length > 0 ? "Joined room " + Clean.Text(room, 12) : "Left room");
             }
             if (room.Length == 0) return;
@@ -500,9 +640,11 @@ namespace FozzysModChecker
             t.LastName = d.Name;
             d.Fps = t.Rig != null ? FpsRef(t.Rig) : 0;
             Report(t, Oddities.Fps(d.Fps));
+            if (!quiet) Report(t, t.Still.Fps(d.Fps, Headset.Nearest(d.Fps) != 0));
             if (t.Rig != null)
             {
                 Report(t, Oddities.Color(t.Rig.playerColor.r, t.Rig.playerColor.g, t.Rig.playerColor.b));
+                if (!quiet) Report(t, t.Still.Color(t.Rig.playerColor.r, t.Rig.playerColor.g, t.Rig.playerColor.b));
                 var box = ContainerRef(t.Rig);
                 if (box != null) ReadHeadset(t, box.PlayerStats);
                 t.Muted = box != null && box.IsMutedFor(RigContainer.MuteReason.Manual);
@@ -515,13 +657,25 @@ namespace FozzysModChecker
             d.Platform = Platforms.Describe(NetworkSystem.Instance.GetPlayerPlatform(p), t.Rig != null ? OwnedRef(t.Rig) : null);
             Report(t, Signatures.CheckName(d.Name));
 
+            TrafficReader sent;
+            if (!quiet && traffic.TryGetValue(d.Actor, out sent)) { fresh.Clear(); sent.Second(fresh); foreach (var f in fresh) Report(t, f); }
+
             var pun = p.GetPlayerRef();
             if (pun == null || pun.CustomProperties == null) return;
+            try { ListenToVoice(); } catch (Exception) { }
+            if (sentStrange(d.Actor, others) is string odd) Report(t, Signatures.Odd(ActionReader.Strange + ": " + ActionReader.Title(odd), "Sent a game action called \"" + Clean.Text(odd, 40) + "\" that the normal game does not have, so a mod is running"));
+            HashSet<string> claims;
+            if (!t.Faker && (KnownMods(pun.CustomProperties.Keys) >= TamperReader.TooMany && !planted.ContainsKey(d.Actor) || told.TryGetValue(d.Actor, out claims) && KnownMods(claims) >= TamperReader.TooMany)) t.Faker = true;
+            if (t.Faker)
+            {
+                Report(t, new Detection { Severity = Severity.Cheat, Name = TamperReader.FakeList, Reason = "Shows a huge list of mods at once. ii's Stupid Menu does that to break mod checkers, so the names are not listed" });
+                return;
+            }
             Report(t, Oddities.PropertyCount(pun.CustomProperties.Count));
             foreach (var kv in pun.CustomProperties)
             {
                 string key = kv.Key as string;
-                if (key == null) continue;
+                if (key == null || Planted(d.Actor, key)) continue;
                 if (!d.Properties.ContainsKey(key) && d.Properties.Count >= 60) continue;
                 d.Properties[key] = kv.Value == null ? "null" : Clean.Text(kv.Value.ToString(), 120);
                 var found = owner.Signatures.MatchKey(key);
@@ -553,6 +707,20 @@ namespace FozzysModChecker
                 t.AutoSaved = true;
                 Save(new[] { t }, d.Name);
             }
+        }
+
+        string sentStrange(int actor, int players)
+        {
+            TrafficReader r;
+            if (!traffic.TryGetValue(actor, out r)) return null;
+            foreach (var kv in r.Acts.Unknown)
+            {
+                if (kv.Value < 2) continue;
+                int same = 0;
+                foreach (var o in traffic.Values) if (o.Acts.Unknown.ContainsKey(kv.Key)) same++;
+                if (!Signatures.LooksVanilla(same, players)) return kv.Key;
+            }
+            return null;
         }
 
         void ReadHeadset(Tracked t, PlayerStatsReadonly s)
@@ -591,13 +759,15 @@ namespace FozzysModChecker
             });
         }
 
-        void Report(Tracked t, Detection found)
+        internal void Report(Tracked t, Detection found)
         {
             if (found == null || t.Data.Detections.Count >= 40) return;
             foreach (var d in t.Data.Detections) if (d.Name == found.Name) return;
+            if (!Watch.On(Watch.DetectorOf(found))) return;
             found.FirstSeen = DateTime.Now;
             t.Data.Detections.Add(found);
-            if (quiet) return;
+            bool first = Watch.Add(History, new Record { Time = found.FirstSeen, Who = t.Data.Name, UserId = t.Data.UserId, Room = Room, Found = found });
+            if (quiet || !first) return;
             string who = Clean.Text(t.Data.Name, 12);
             AddLog("! " + who + ": " + found.Name);
             if (Plugin.Alerts.Value) owner.Toast.Show(who + "\n" + found.Name, Ui.SeverityColor((int)found.Severity));

@@ -7,7 +7,7 @@ namespace FozzysModChecker
     {
         public const string LowGravity = "Low gravity", Teleporting = "Teleporting", Walls = "Going through walls", FarTags = "Tags from far away", Outside = "Hiding outside the map",
             Wiped = "Wiped a mod name", Missing = "Missing game info", Hidden = "Hidden mod (bypasser?)";
-        static readonly string[] Signs = { LowGravity, Teleporting, Walls, FarTags, Outside, "Speed Boost", "Pull Mod", "Long arms / world scale" };
+        static readonly string[] Signs = { LowGravity, Teleporting, Walls, FarTags, Outside, "Speed Boost", "Pull Mod", ArmTracker.LongArms, ArmTracker.WorldScale };
 
         const float ArcTime = 0.5f, Memory = 90f, LongestGap = 0.21f, TrailTime = 1.5f;
         public const int ArcsNeeded = 18, WallsNeeded = 4, JumpsNeeded = 3, MarkedNeeded = 6, FarTagsNeeded = 3;
