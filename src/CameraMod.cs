@@ -40,6 +40,10 @@ namespace FozzysModChecker
         public void Look(Vector2 by) { freeYaw += by.x * 0.15f; freePitch += by.y * 0.15f; }
         public void OpenFolder() { Directory.CreateDirectory(Folder); Application.OpenURL("file:///" + Folder.Replace('\\', '/')); }
         Vector3 freePos; float freeYaw, freePitch;
+        const float FlyGlide = 0.6f, TurnGlide = 0.35f;
+        Vector3 flyA, flyB, lastAt; Quaternion lastTurn = Quaternion.identity;
+        float yawA, yawB, pitchA, pitchB, frameTime = 0.014f, heavyUntil;
+        double flownAt; float flownFor; bool flying;
         MonitorUi monitor;
 
         readonly Checker owner;
@@ -361,6 +365,7 @@ namespace FozzysModChecker
             if (s == Shot.Free)
             {
                 freePos = cam.transform.position; freeYaw = cam.transform.eulerAngles.y; freePitch = Mathf.DeltaAngle(0, cam.transform.eulerAngles.x);
+                yawA = yawB = freeYaw; pitchA = pitchB = freePitch; flyA = flyB = Vector3.zero; flownAt = 0; flying = false;
             }
             if (s != Mode) { blendPos = cam.transform.position; blendRot = cam.transform.rotation; blendAt = Time.unscaledTime; }
             if (s == Shot.Orbit && s != Mode) { Vector3 gap = cam.transform.position - TargetHead.position; orbit = Mathf.Atan2(gap.x, gap.z) * Mathf.Rad2Deg; }
@@ -452,7 +457,9 @@ namespace FozzysModChecker
 
         void Fly()
         {
-            float dt = Time.unscaledDeltaTime, speed = FlySpeed;
+            double clock = Now;
+            float dt = Mathf.Min(Recording && flownAt > 0 ? (float)(clock - flownAt) : Time.unscaledDeltaTime, 0.1f), speed = FlySpeed;
+            flownAt = clock; flownFor = dt;
             Vector3 go = Vector3.zero; Vector2 look = Vector2.zero;
             var k = Keyboard.current;
             if (k != null)
@@ -474,8 +481,17 @@ namespace FozzysModChecker
             Vector2 vr = ControllerInputPoller.instance.leftControllerPrimary2DAxis;
             if (vr.magnitude > 0.2f) go += new Vector3(vr.x, 0, vr.y);
             freeYaw += look.x * 90f * dt; freePitch = Mathf.Clamp(freePitch - look.y * 90f * dt, -89f, 89f);
-            Quaternion rot = Quaternion.Euler(freePitch, freeYaw, 0);
-            freePos += rot * Vector3.ClampMagnitude(go, 1f) * speed * dt;
+            freePitch = Mathf.Clamp(freePitch, -89f, 89f);
+            float turn = 1f - Mathf.Exp(-2f * dt / TurnGlide), move = 1f - Mathf.Exp(-2f * dt / FlyGlide);
+#if SELFTEST
+            if (TestRaw) turn = move = 1f;
+#endif
+            yawA = Mathf.Lerp(yawA, freeYaw, turn); yawB = Mathf.Lerp(yawB, yawA, turn);
+            pitchA = Mathf.Lerp(pitchA, freePitch, turn); pitchB = Mathf.Lerp(pitchB, pitchA, turn);
+            flyA = Vector3.Lerp(flyA, Quaternion.Euler(pitchB, yawB, 0) * Vector3.ClampMagnitude(go, 1f) * speed, move);
+            Vector3 before = flyB;
+            flyB = Vector3.Lerp(flyB, flyA, move);
+            freePos += (before + flyB) * 0.5f * dt;
         }
 
         void PlaceLens()
@@ -512,6 +528,7 @@ namespace FozzysModChecker
 #if SELFTEST
         public void StartTest() { StartRecording(); } public MicTap TestMic { get { return mic; } }
         public void TestPress(string label) { foreach (var k in keys) if (k.Text() == label) { k.Press(); nextLabels = 0; return; } throw new Exception("no button " + label); }
+        public static bool TestRaw; public List<Vector4> TestPath;
         public string TestTip; public bool TestOpen { get { return monitor.Open; } } public Vector3 TestPos { get { return freePos; } }
         public MonitorUi TestWindow { get { return monitor; } }
         public void TestTab() { monitor.Open = !monitor.Open; }
@@ -592,6 +609,12 @@ namespace FozzysModChecker
             if (TestOld) fps = 20;
 #endif
             bool draw = !idle && now >= nextFrame;
+            frameTime = Mathf.Lerp(frameTime, Mathf.Min(Time.unscaledDeltaTime, 0.1f), 0.05f);
+            if (Mode == Shot.Free && Live && !Recording)
+            {
+                if (frameTime > 0.02f) heavyUntil = now + 5f;
+                if (now >= heavyUntil) draw = true;
+            }
             if (Recording)
             {
                 long due = (long)((Now - started) * fps);
@@ -601,6 +624,9 @@ namespace FozzysModChecker
             if (draw) nextFrame = Mathf.Max(nextFrame + 1f / fps, now);
             cam.enabled = draw;
             drew = draw;
+#if SELFTEST
+            if (draw && TestPath != null) TestPath.Add(new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, Recording ? slot / (float)fps : now));
+#endif
 
             bool blink = Recording && now % 1f < 0.6f;
             light.sharedMaterial.color = blink || flash > now ? (Recording ? Ui.Red : Color.white) : new Color(1, 1, 1, 0.18f);
@@ -703,7 +729,7 @@ namespace FozzysModChecker
                 {
                     case Shot.Free:
                         Fly();
-                        pos = freePos; rot = Quaternion.Euler(freePitch, freeYaw, 0);
+                        pos = freePos; rot = Quaternion.Euler(pitchB, yawB, 0);
                         break;
                     case Shot.FirstPerson:
                         pos = who.position + who.forward * 0.16f * size; rot = who.rotation;
@@ -763,6 +789,22 @@ namespace FozzysModChecker
             {
                 part = part * part * (3f - 2f * part);
                 at = Vector3.Lerp(blendPos, at, part); turn = Quaternion.Slerp(blendRot, turn, part);
+            }
+            if (Mode == Shot.Free)
+            {
+                Vector3 wasAt = lastAt; Quaternion wasTurn = lastTurn;
+                lastAt = at; lastTurn = turn;
+                bool even = flying && Recording && flownFor > 0.0001f;
+#if SELFTEST
+                if (TestRaw) even = false;
+#endif
+                if (even)
+                {
+                    double slots = (flownAt - started) * Plugin.CamFps.Value;
+                    float late = Mathf.Clamp01((float)(slots - Math.Floor(slots)) / Plugin.CamFps.Value / flownFor);
+                    at = Vector3.Lerp(at, wasAt, late); turn = Quaternion.Slerp(turn, wasTurn, late);
+                }
+                flying = true;
             }
             cam.transform.SetPositionAndRotation(at, turn);
         }

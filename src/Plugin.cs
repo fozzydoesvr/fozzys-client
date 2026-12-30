@@ -13,7 +13,7 @@ namespace FozzysModChecker
     {
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> NameTags, Alerts, Gun, AutoEvidence, MotionChecks, Sounds, SidePanel, Mini, AccountDates, CamAtComputer, CamLevel, CamTall, PurpleSigns, UpdateBoard, UserCounter;
-        internal static ConfigEntry<string> MenuButton, Theme, MenuHold, Discord, CounterUrl;
+        internal static ConfigEntry<string> MenuButton, Theme, Shader, MenuHold, Discord, CounterUrl;
         internal static ConfigEntry<float> GunPitch, MenuTilt, PalmTilt, MenuSize, CamFov, CamNear, CamVoice;
         internal static ConfigEntry<int> CamSmooth, CamHeight, CamFps;
         internal const string HoldInPalm = "In your palm", HoldFloat = "Floating";
@@ -53,6 +53,7 @@ namespace FozzysModChecker
             PalmTilt = Config.Bind("Menu", "PalmTilt", 60f, "Tilts the top of the menu while it sits in your hand, in degrees.");
             MenuSize = Config.Bind("Menu", "Size", 0.9f, "1 is full size.");
             Theme = Config.Bind("Menu", "Theme", "Blossom", "Name of the color theme.");
+            Shader = Config.Bind("World", "Shader", Shaders.Off, "Color effect for the headset, the camera and your videos.");
             SidePanel = Config.Bind("Menu", "SidePanel", true, "Tilted panel on the right that pops up when you open a player.");
             Mini = Config.Bind("Menu", "MiniPlayer", true, "Small copy of the open player above the menu.");
             AccountDates = Config.Bind("Features", "AccountDates", true, "Ask the game's account service when each player in the room made their account.");
@@ -118,6 +119,7 @@ namespace FozzysModChecker
         internal static Checker Instance;
         internal readonly Counter Counter = new Counter();
         internal CameraMod Cam;
+        internal Shaders Shaders;
         internal MiniPlayer Mini;
         internal Spectator Spectator;
         internal MenuView View;
@@ -136,6 +138,7 @@ namespace FozzysModChecker
             Instance = this;
             Step("signs"); Signs = new Signs();
             Step("camera"); Cam = new CameraMod(this);
+            Step("shaders"); Shaders = new Shaders(Cam);
             Step("pages"); Pages = new Pages(this);
             Step("gun"); ScanGun = new ScanGun(this);
             Step("first frames");
@@ -159,6 +162,7 @@ namespace FozzysModChecker
             Safe("Counter", Counter.Tick);
             Safe("Signs", Signs.Tick);
             Safe("Camera", Cam.Tick);
+            Safe("Shaders", Shaders.Tick);
             Safe("Gun", ScanGun.Tick);
             Safe("Menu", Pages.Tick);
             Safe("Spectate", () => Spectator.Tick(View.Visible));

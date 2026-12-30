@@ -95,7 +95,7 @@ namespace FozzysModChecker
         void Draw()
         {
             var rows = new List<Row>();
-            string text = null; int slots = 0; bool grid = page == "Players" || page == "Themes";
+            string text = null; int slots = 0; bool grid = page == "Players" || page == "Themes" || page == "Shaders";
             var lobby = c.Lobby;
             string heading = page;
 
@@ -134,6 +134,13 @@ namespace FozzysModChecker
                     {
                         string name = n; bool on = Plugin.Theme.Value == n;
                         rows.Add(new Row(on ? "> " + n + " <" : n, "", Color.white, () => Plugin.Theme.Value = name) { Fill = Ui.ThemeColor(n) });
+                    }
+                    break;
+                case "Shaders":
+                    for (int i = 0; i < Shaders.Count; i++)
+                    {
+                        string name = Shaders.NameOf(i); bool on = Plugin.Shader.Value == name;
+                        rows.Add(new Row(on ? "> " + name + " <" : name, "", Color.white, () => Plugin.Shader.Value = name) { Fill = Shaders.SwatchOf(i) });
                     }
                     break;
                 case "Evidence":
@@ -187,7 +194,7 @@ namespace FozzysModChecker
                 view.Add(new Row("Next page", (scroll + 1) + " / " + pageCount, Color.white, () => scroll++));
             }
             c.View.SetRefresh(page == "Detections" || page == "Players" || page == "Mod list" || page == "Player", Time.unscaledTime - refreshed < 1.5f ? "DONE" : "REFRESH");
-            c.View.Set(page == "Player" || page == "Report" ? "Players" : page == "Themes" ? "Customize" : page, heading, text, slots, view, grid);
+            c.View.Set(page == "Player" || page == "Report" ? "Players" : page == "Themes" || page == "Shaders" ? "Customize" : page, heading, text, slots, view, grid);
             Side();
         }
 
@@ -323,6 +330,7 @@ namespace FozzysModChecker
         {
             var w = c.World;
             rows.Add(new Row("Menu theme", Plugin.Theme.Value, Color.Lerp(Ui.ThemeColor(Plugin.Theme.Value), Color.white, 0.45f), () => Go("Themes")));
+            rows.Add(Do("World shader", Plugin.Shader.Value, () => Go("Shaders")));
             rows.Add(new Row("Daytime", w.TimeIndex == 4 ? "Enabled" : "Disabled", w.TimeIndex == 4 ? Ui.Green : Ui.Red, () => w.SetTime(w.TimeIndex == 4 ? -1 : 4)));
             rows.Add(new Row("Nighttime", w.TimeIndex == 0 ? "Enabled" : "Disabled", w.TimeIndex == 0 ? Ui.Green : Ui.Red, () => w.SetTime(w.TimeIndex == 0 ? -1 : 0)));
             rows.Add(Toggle("Signs in theme color", Plugin.PurpleSigns));

@@ -138,6 +138,48 @@ namespace FozzysModChecker
             Plugin.Theme.Value = theme; Plugin.MotionChecks.Value = true; me.leftHand.overrideTarget = null; me.rightHand.overrideTarget = null; log.LogInfo("LOOK done");
         }
 
+        static IEnumerator FlyTest(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            yield return Flat(c); bool tall = Plugin.CamTall.Value; Plugin.CamTall.Value = false; Plugin.CamSmooth.Value = 0; Plugin.CamFps.Value = 30;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; Application.runInBackground = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = 72;
+            c.Cam.TestTab(); c.Cam.Use(CameraMod.Shot.ThirdPerson); yield return new WaitForSeconds(6f); var kb = InputSystem.AddDevice<Keyboard>(); kb.MakeCurrent();
+            foreach (bool rec in new[] { false, false, true }) foreach (bool raw in new[] { true, false })
+            {
+                CameraMod.TestRaw = raw; c.Cam.Use(CameraMod.Shot.ThirdPerson); yield return new WaitForSeconds(1f); c.Cam.Use(CameraMod.Shot.Free); if (rec) c.Cam.StartTest(); yield return new WaitForSeconds(1f);
+                var path = c.Cam.TestPath = new System.Collections.Generic.List<Vector4>(); float t0 = Time.realtimeSinceStartup;
+                float down0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - down0 < 3.5f) { if (!kb.wKey.isPressed) InputSystem.QueueStateEvent(kb, new KeyboardState(UnityEngine.InputSystem.Key.W)); if (Keyboard.current != kb) kb.MakeCurrent(); yield return null; } int mid = path.Count; InputSystem.QueueStateEvent(kb, new KeyboardState()); yield return new WaitForSeconds(2f); float took = Time.realtimeSinceStartup - t0; c.Cam.TestPath = null; if (rec) c.Cam.StopRecording(0);
+                { string s = ""; int q = 0; for (int i = 1; i < path.Count; i++) if (path[i].w - path[q].w >= 0.4f) { s += (((Vector3)path[i] - (Vector3)path[q]).magnitude / (path[i].w - path[q].w)).ToString("0.00") + " "; q = i; } log.LogInfo("FLY speeds " + s + "| test keyboard current " + (Keyboard.current == kb) + ", real keys " + Keyboard.current.anyKey.isPressed); } float jolt = 0, was = 0, sum = 0, dev = 0; var steady = new System.Collections.Generic.List<float>();
+                for (int i = 1; i < path.Count; i++) { float step = ((Vector3)path[i] - (Vector3)path[i - 1]).magnitude, speed = step / Mathf.Max(0.001f, path[i].w - path[i - 1].w); jolt = Mathf.Max(jolt, Mathf.Abs(speed - was)); was = speed; if (i > mid * 0.75f && i < mid) steady.Add(rec ? step : speed); }
+                foreach (var x in steady) sum += x; float mean = sum / Mathf.Max(1, steady.Count); foreach (var x in steady) dev += (x - mean) * (x - mean);
+                log.LogInfo("FLY " + (rec ? "recording " : "PC view ") + (raw ? "old" : "new") + ": " + (path.Count / took).ToString("0") + " pictures a second, uneven steps " + (100 * Mathf.Sqrt(dev / Mathf.Max(1, steady.Count)) / Mathf.Max(0.0001f, mean)).ToString("0.00") + "%, biggest jolt " + jolt.ToString("0.00") + " m/s, went " + ((Vector3)path[0] - (Vector3)path[path.Count - 1]).magnitude.ToString("0.0") + " m, still at the end " + (was < 0.05f)); yield return new WaitForSeconds(1.5f);
+            }
+            CameraMod.TestRaw = false; Plugin.CamTall.Value = tall; log.LogInfo("FLY done");
+        }
+
+        static IEnumerator Shade(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            bool vr = UnityEngine.XR.XRSettings.isDeviceActive; log.LogInfo("SHADE headset on " + vr); if (!vr) yield return Flat(c);
+            string before = Plugin.Shader.Value; bool tall = Plugin.CamTall.Value; Plugin.CamTall.Value = false;
+            var hm = Camera.main.transform; Quaternion level = Quaternion.LookRotation(Vector3.ProjectOnPlane(hm.forward, Vector3.up)); Vector3 h0 = hm.position;
+            rt = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var go = new GameObject("TestEye"); eye = go.AddComponent<Camera>(); eye.enabled = false; eye.targetTexture = rt; eye.fieldOfView = 75; eye.nearClipPlane = 0.02f; eye.stereoTargetEye = StereoTargetEyeMask.None; eye.cullingMask = Camera.main.cullingMask & ~(1 << 22) & ~(1 << 5);
+            go.AddComponent<UniversalAdditionalCameraData>().allowXRRendering = false;
+            var hd = new GameObject("TestHead2").transform; hd.SetPositionAndRotation(h0, level);
+            Hand = new GameObject("TestHand").transform; Hand.position = h0 + level * new Vector3(-0.20f, -0.22f, 0.45f); Hand.rotation = level; Plugin.MenuHold.Value = Plugin.HoldFloat;
+            yield return new WaitForSeconds(8f);
+            QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            c.View.Show(true); c.Pages.TestGo("Customize"); yield return new WaitForSeconds(0.7f); yield return Shot(c.View.Root.transform, "s0-customize", 0, 0, 0.44f, Vector3.right * 0.03f);
+            c.Pages.TestGo("Shaders"); yield return new WaitForSeconds(0.7f); yield return Shot(c.View.Root.transform, "s0-shaders", 0, 0, 0.44f, Vector3.right * 0.03f); c.View.Show(false);
+            for (int i = 0; i < Shaders.Count; i++)
+            {
+                Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return Shot(hd, "s1-" + i, i < 5 ? 0 : 200, 0, 0f, Vector3.zero);
+                int n = 0; float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 1.5f) { n++; yield return null; } log.LogInfo("SHADE " + Shaders.NameOf(i) + " " + (n / 1.5f).ToString("0") + " fps");
+            }
+            if (!vr) { c.Cam.TestTab(); c.Cam.Use(CameraMod.Shot.ThirdPerson); c.Cam.StartTest(); foreach (int i in new[] { 0, 2, 6, 7 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return Snap("s2-pc" + i); } c.Cam.StopRecording(0); yield return new WaitForSeconds(1.5f); log.LogInfo("SHADE " + c.Cam.Message); }
+            else foreach (int i in new[] { 0, 2, 7 }) { Plugin.Shader.Value = Shaders.NameOf(i); yield return new WaitForSeconds(0.3f); yield return new WaitForEndOfFrame(); var shot = ScreenCapture.CaptureScreenshotAsTexture(ScreenCapture.StereoScreenCaptureMode.BothEyes); File.WriteAllBytes(Path.Combine(dir, "s3-vr" + i + ".png"), shot.EncodeToPNG()); }
+            Plugin.Shader.Value = before; Plugin.CamTall.Value = tall; log.LogInfo("SHADE main camera passes " + Shaders.MainSeen + " of " + Shaders.AllSeen); log.LogInfo("SHADE done");
+        }
+
         static IEnumerator Rec(Checker c, BepInEx.Logging.ManualLogSource log)
         {
             log.LogInfo("REC headset on " + UnityEngine.XR.XRSettings.isDeviceActive); if (!UnityEngine.XR.XRSettings.isDeviceActive) yield return Flat(c);
@@ -330,6 +372,8 @@ namespace FozzysModChecker
             dir = Path.Combine(Plugin.DataFolder, "selftest"); Directory.CreateDirectory(dir);
             var log = Plugin.Log;
             log.LogInfo("TEST shader=" + Ui.Solid.name + " urpUnlit=" + (Shader.Find("Universal Render Pipeline/Unlit") != null) + " arm=" + GorillaLocomotion.GTPlayer.Instance.maxArmLength + " rate=" + AudioSettings.outputSampleRate + " head=" + Camera.main.transform.position + " cap=" + c.Lobby.SpeedCap);
+            if (Environment.GetEnvironmentVariable("FOZZY_FLY") == "1") { yield return FlyTest(c, log); Application.Quit(); yield break; }
+            if (Environment.GetEnvironmentVariable("FOZZY_SHADE") == "1") { yield return Shade(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_REC") == "1") { yield return Rec(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_LOOK") != null) { yield return Look(c, log); Application.Quit(); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_SITE") == "1") { yield return Site(c, log); Application.Quit(); yield break; }
