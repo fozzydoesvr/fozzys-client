@@ -145,7 +145,8 @@ namespace FozzysModChecker
         public static readonly string[] Checks =
         {
             "Speed Boost", "Pull Mod", "Over the speed cap", "Extreme speed", "Long arms / world scale", "Changed predictions", "Changed headset timing", "Unknown mod message", "Spinning head", "Unowned cosmetics",
-            "Name too long", "Empty name", "Name changed in the room", "Impossible color", "Impossible FPS", "Property flood", "Unknown property"
+            "Name too long", "Empty name", "Name changed in the room", "Impossible color", "Impossible FPS", "Property flood", "Unknown property",
+            BypassReader.LowGravity, BypassReader.Teleporting, BypassReader.Walls, BypassReader.FarTags, BypassReader.Outside, BypassReader.Wiped, BypassReader.Missing, BypassReader.Hidden
         };
         static readonly string[] EventCommands = { "rig", "platformSpawn", "platformDespawn", "sendProjectile", "sendSnowball" };
 
@@ -214,6 +215,8 @@ namespace FozzysModChecker
                 Reason = "Property the base game does not set: \"" + Clean.Text(k, 80) + "\""
             };
         }
+
+        public static bool IsVanilla(string key) { return Vanilla.Contains(key); }
 
         public static bool LooksVanilla(int holders, int players) { return holders >= 3 && holders * 2 > players; }
 

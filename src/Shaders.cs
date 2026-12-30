@@ -144,8 +144,8 @@ namespace FozzysModChecker
             if (broken) return;
             try
             {
-                bool wanted = Wanted(cam), on = wanted && !real;
-                if (wanted && real)
+                bool best = real && !(cam.stereoEnabled && Gpu.HeadsetFailed), wanted = Wanted(cam), on = wanted && !best;
+                if (wanted && best)
                 {
                     var data = cam.GetUniversalAdditionalCameraData();
                     if (data != null && data.renderType == CameraRenderType.Base && data.scriptableRenderer != null) data.scriptableRenderer.EnqueuePass(pass);

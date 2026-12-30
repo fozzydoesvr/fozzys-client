@@ -171,7 +171,7 @@ namespace FozzysModChecker
                     rows.Add(Do("Join the Discord", Plugin.JustOpened ? "Opened on your PC" : "Opens on your PC", Plugin.OpenInvite));
                     rows.Add(Toggle("Name tags", Plugin.NameTags));
                     rows.Add(Toggle("Alerts", Plugin.Alerts));
-                    rows.Add(Toggle("Movement mod checks", Plugin.MotionChecks));
+                    rows.Add(Toggle("Hidden mod checks", Plugin.MotionChecks));
                     rows.Add(Toggle("Auto save cheaters", Plugin.AutoEvidence));
                     rows.Add(Toggle("Scan gun", Plugin.Gun));
                     rows.Add(Toggle("Touch sounds", Plugin.Sounds));

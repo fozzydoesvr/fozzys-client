@@ -20,6 +20,9 @@ namespace FozzysModChecker
         public MotionTracker Motion = new MotionTracker();
         public ArmTracker Arms = new ArmTracker();
         public MoveReader Moves = new MoveReader();
+        public BypassReader Hiding = new BypassReader();
+        public readonly HashSet<string> Signs = new HashSet<string>();
+        public int LackScans;
         public double LastPacket;
         public Vector3 PacketPos, PacketLeft, PacketRight;
         public float CapUntil, CapHeld, RestUntil;
@@ -67,6 +70,91 @@ namespace FozzysModChecker
         {
             owner = c;
             PhotonNetwork.NetworkingClient.EventReceived += OnEvent;
+            listening = this;
+            try { new Harmony("com.fozzy.modchecker.tags").Patch(AccessTools.Method(typeof(GorillaTagManager), "HandleTagBroadcast", new[] { typeof(NetPlayer), typeof(NetPlayer) }), postfix: new HarmonyMethod(typeof(Lobby), "AfterTag")); }
+            catch (Exception ex) { Plugin.Log.LogWarning("Far tag check is off: " + ex.Message); }
+        }
+
+        static Lobby listening;
+        readonly BypassReader myself = new BypassReader();
+        readonly Dictionary<int, HashSet<string>> told = new Dictionary<int, HashSet<string>>(), erased = new Dictionary<int, HashSet<string>>();
+
+        static void AfterTag(NetPlayer taggedPlayer, NetPlayer taggingPlayer)
+        {
+            try { if (Plugin.MotionChecks.Value) listening.CheckTag(taggedPlayer, taggingPlayer); }
+            catch (Exception) { }
+        }
+
+        BypassReader TrailOf(NetPlayer p)
+        {
+            if (p == null || p.IsNull) return null;
+            if (p.IsLocal) return myself;
+            var t = Present.Find(x => x.Data.Actor == p.ActorNumber);
+            return t == null ? null : t.Hiding;
+        }
+
+        void CheckTag(NetPlayer victim, NetPlayer by)
+        {
+            if (by == null || by.IsNull || by.IsLocal) return;
+            var t = Present.Find(x => x.Data.Actor == by.ActorNumber);
+            BypassReader a = TrailOf(by), b = TrailOf(victim);
+            if (t == null || a == null || b == null || a == b || t.Rig == null) return;
+            float away = BypassReader.Closest(a, b, Time.unscaledTime);
+            if (away >= 0f) Sign(t, a.Tagged(away / Mathf.Max(1f, t.Rig.scaleFactor), Time.unscaledTime));
+        }
+
+        void Sign(Tracked t, Detection found)
+        {
+            if (found == null) return;
+            t.Signs.Add(found.Name);
+            int same = 0;
+            foreach (var o in Present) if (o.Signs.Contains(found.Name)) same++;
+            if (!Signatures.LooksVanilla(same, Present.Count)) Report(t, found);
+        }
+
+        internal void ReadInfo(int actor, System.Collections.IDictionary info)
+        {
+            if (actor <= 0 || info == null) return;
+            HashSet<string> had, gone;
+            if (!told.TryGetValue(actor, out had)) told[actor] = had = new HashSet<string>();
+            if (!erased.TryGetValue(actor, out gone)) erased[actor] = gone = new HashSet<string>();
+            foreach (System.Collections.DictionaryEntry kv in info)
+            {
+                string key = kv.Key as string;
+                if (key == null || Signatures.IsVanilla(key)) continue;
+                if (had.Count < 60) had.Add(key);
+                if (kv.Value == null && gone.Count < 60) gone.Add(key);
+            }
+        }
+
+        internal void CheckErased(Tracked t, int players, Dictionary<string, int> holders)
+        {
+            HashSet<string> had, gone;
+            if (!told.TryGetValue(t.Data.Actor, out had)) return;
+            erased.TryGetValue(t.Data.Actor, out gone);
+            foreach (string key in had)
+            {
+                var found = owner.Signatures.MatchKey(key);
+                if (found == null) continue;
+                if (found.UnknownKey != null)
+                {
+                    int same = 0, now;
+                    foreach (var s in told.Values) if (s.Contains(key)) same++;
+                    if (holders.TryGetValue(key, out now)) same = Math.Max(same, now);
+                    if (Signatures.LooksVanilla(same, players)) continue;
+                }
+                Report(t, found);
+                if (found.Severity == Severity.Cheat && gone != null && gone.Contains(key)) Report(t, BypassReader.WipedName(found));
+            }
+        }
+
+        void CheckMissing(Tracked t, ExitGames.Client.Photon.Hashtable info, Dictionary<string, int> holders)
+        {
+            string lacks = null;
+            foreach (var h in holders)
+                if (others >= 5 && h.Value >= others - 1 && Signatures.IsVanilla(h.Key) && !info.ContainsKey(h.Key)) { lacks = h.Key; break; }
+            t.LackScans = lacks == null ? 0 : t.LackScans + 1;
+            if (t.LackScans >= 45) Report(t, BypassReader.MissingInfo(lacks));
         }
 
         void OnEvent(EventData e)
@@ -76,6 +164,17 @@ namespace FozzysModChecker
                 HashSet<byte> codes;
                 if (!strange.TryGetValue(e.Sender, out codes)) strange[e.Sender] = codes = new HashSet<byte>();
                 if (codes.Count < 8) codes.Add(e.Code);
+                return;
+            }
+            if (e.Code == 253 || e.Code == 255)
+            {
+                try
+                {
+                    object who, info;
+                    if (e.Code == 253) { if (e.Parameters.TryGetValue(253, out who) && who is int && e.Parameters.TryGetValue(251, out info)) ReadInfo((int)who, info as System.Collections.IDictionary); }
+                    else if (e.Sender > 0 && e.Parameters.TryGetValue(249, out info)) { told.Remove(e.Sender); erased.Remove(e.Sender); ReadInfo(e.Sender, info as System.Collections.IDictionary); }
+                }
+                catch (Exception) { }
                 return;
             }
             if (e.Code != 53 && e.Code != 74) return;
@@ -105,7 +204,7 @@ namespace FozzysModChecker
                 else foreach (var t in Present) t.HasPos = false;
             }
             if (Plugin.MotionChecks.Value) foreach (var t in Present) WatchMoves(t, now);
-            if (Plugin.MotionChecks.Value && now >= nextArms) { float dt = now - lastArms; lastArms = now; nextArms = now + ArmsEvery; WatchArms(dt); }
+            if (Plugin.MotionChecks.Value && now >= nextArms) { float dt = now - lastArms; lastArms = now; nextArms = now + ArmsEvery; WatchArms(dt); WatchMyself(now); }
         }
 
         float nextDate;
@@ -158,22 +257,70 @@ namespace FozzysModChecker
             if (p == t.PacketPos && lh == t.PacketLeft && rh == t.PacketRight) return;
             t.PacketPos = p; t.PacketLeft = lh; t.PacketRight = rh;
             object packets = Packets.GetValue(rig);
-            if (packets == null || (int)PacketCount.Invoke(packets, null) == 0) return;
+            int kept = packets == null ? 0 : (int)PacketCount.Invoke(packets, null);
+            if (kept == 0) return;
             double sent = ((VRRig.VelocityTime)PacketAt.Invoke(packets, Newest)).time;
             if (sent == t.LastPacket) return;
             t.LastPacket = sent;
             float size = rig.scaleFactor;
+            Vector3 l = p + rig.syncRotation * lh, r = p + rig.syncRotation * rh;
+            var spot = new Spot { T = sent, X = p.x, Y = p.y, Z = p.z, LX = l.x, LY = l.y, LZ = l.z, RX = r.x, RY = r.y, RZ = r.z };
+            var seen = spot; seen.T = now;
+            t.Hiding.Remember(seen);
+            Report(t, t.Hiding.Edge(spot));
             if (rig.grabbedRopeIndex != -1 || size < 0.95f || size > 1.05f || rig.hoverboardVisual != null && rig.hoverboardVisual.IsHeld) t.RestUntil = now + 2f;
             float cap = JumpCap(rig.Creator);
 #if SELFTEST
             if (TestCap > 0f) cap = TestCap;
 #endif
             if (cap >= t.CapHeld || now > t.CapUntil) { t.CapHeld = cap; t.CapUntil = now + 3f; }
-            if (now < t.RestUntil) { t.Moves.Break(); return; }
-            Vector3 l = p + rig.syncRotation * lh, r = p + rig.syncRotation * rh;
+            if (t.Hiding.InOpenAir == null) { t.Hiding.InOpenAir = OpenAir; t.Hiding.Solid = Solid; }
+            if (now < t.RestUntil) { t.Moves.Break(); t.Hiding.Break(); return; }
+            Sign(t, t.Hiding.Add(spot, kept < 3));
             if (t.Moves.SpeedSurface == null) t.Moves.SpeedSurface = Slippery;
-            Report(t, t.Moves.Add(new Spot { T = sent, X = p.x, Y = p.y, Z = p.z, LX = l.x, LY = l.y, LZ = l.z, RX = r.x, RY = r.y, RZ = r.z }, t.CapHeld));
+            Report(t, t.Moves.Add(spot, t.CapHeld));
         }
+
+        void WatchMyself(float now)
+        {
+            var me = VRRig.LocalRig;
+            if (me == null) return;
+            Vector3 p = me.transform.position, l = me.leftHand.rigTarget.position, r = me.rightHand.rigTarget.position;
+            myself.Remember(new Spot { T = now, X = p.x, Y = p.y, Z = p.z, LX = l.x, LY = l.y, LZ = l.z, RX = r.x, RY = r.y, RZ = r.z });
+        }
+
+        static bool Solid(Spot a, Spot b)
+        {
+            var player = GorillaLocomotion.GTPlayer.Instance;
+            if (player == null) return false;
+            Vector3 from = new Vector3(a.X, a.Y, a.Z), to = new Vector3(b.X, b.Y, b.Z), way = (to - from).normalized;
+            RaycastHit into, back;
+            if (!Physics.Linecast(from, to, out into, player.locomotionEnabledLayers, QueryTriggerInteraction.Ignore) || !Physics.Linecast(to, from, out back, player.locomotionEnabledLayers, QueryTriggerInteraction.Ignore)) return false;
+            if (into.collider.attachedRigidbody != null || back.collider.attachedRigidbody != null) return false;
+            return Vector3.Dot(into.normal, way) < -0.6f && Vector3.Dot(back.normal, way) > 0.6f && (to - from).magnitude - into.distance - back.distance > 0.3f;
+        }
+
+        static GliderHoldable[] gliders = new GliderHoldable[0];
+        static float nextGliders;
+
+        static bool OpenAir(Spot s)
+        {
+            var player = GorillaLocomotion.GTPlayer.Instance;
+            var mode = GorillaGameManager.instance;
+            if (player == null || mode != null && mode.GameType().ToString().IndexOf("Super", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            Vector3 at = new Vector3(s.X, s.Y, s.Z);
+            if (Physics.CheckSphere(at, 0.6f, player.locomotionEnabledLayers, QueryTriggerInteraction.Ignore) || !Physics.Raycast(at, Vector3.down, 80f, player.locomotionEnabledLayers, QueryTriggerInteraction.Ignore)) return false;
+            int n = Physics.OverlapSphereNonAlloc(at, 0.3f, zones, ~0, QueryTriggerInteraction.Collide);
+            if (n == zones.Length) return false;
+            for (int i = 0; i < n; i++)
+                if (zones[i].isTrigger && (zones[i].GetComponentInParent<GravityOverrideVolume>() != null || zones[i].GetComponentInParent<ForceVolume>() != null
+                    || zones[i].GetComponentInParent<GorillaTag.Gravity.BasicGravityZone>() != null || zones[i].GetComponentInParent<GorillaTag.Gravity.GravityZoneProxy>() != null || zones[i].GetComponentInParent<GliderWindVolume>() != null)) return false;
+            if (Time.unscaledTime >= nextGliders) { nextGliders = Time.unscaledTime + 10f; gliders = UnityEngine.Object.FindObjectsByType<GliderHoldable>(FindObjectsSortMode.None); }
+            foreach (var g in gliders) if (g != null && (g.transform.position - at).sqrMagnitude < 9f) return false;
+            return true;
+        }
+
+        static readonly Collider[] zones = new Collider[48];
 
         static bool Slippery(Spot s)
         {
@@ -269,7 +416,7 @@ namespace FozzysModChecker
             foreach (var t in Present)
             {
                 t.Data.Detections.RemoveAll(d => d.Name != "Name changed in the room");
-                t.Motion = new MotionTracker(); t.Arms = new ArmTracker(); t.Moves.Reset(); t.HasPos = false;
+                t.Motion = new MotionTracker(); t.Arms = new ArmTracker(); t.Moves.Reset(); t.Hiding.Reset(); t.Signs.Clear(); t.LackScans = 0; t.HasPos = false;
                 t.Data.TopSpeed = t.Data.TopReach = 0; t.UnownedScans = 0; t.Beats.Clear();
                 if (t.DateNote == "Service is busy") { t.DateNote = null; t.DateTries = 0; t.NextDate = 0; t.AskedDate = false; }
             }
@@ -286,7 +433,7 @@ namespace FozzysModChecker
                 foreach (var t in Present) { t.Present = false; t.Rig = null; }
                 Present.Clear();
                 known.Clear();
-                heard.Clear(); strange.Clear();
+                heard.Clear(); strange.Clear(); told.Clear(); erased.Clear(); myself.Reset();
                 Room = room;
                 AddLog(room.Length > 0 ? "Joined room " + Clean.Text(room, 12) : "Left room");
             }
@@ -386,6 +533,9 @@ namespace FozzysModChecker
                 }
                 Report(t, found);
             }
+            ReadInfo(d.Actor, pun.CustomProperties);
+            CheckErased(t, others, holders);
+            CheckMissing(t, pun.CustomProperties, holders);
             HashSet<byte> codes;
             if (strange.TryGetValue(d.Actor, out codes))
                 foreach (byte code in codes)
@@ -397,6 +547,7 @@ namespace FozzysModChecker
             Detection message;
             if (heard.TryGetValue(d.Actor, out message)) Report(t, message);
             CheckCosmetics(t);
+            Report(t, BypassReader.Unnamed(d.Detections));
             if (!t.AutoSaved && Plugin.AutoEvidence.Value && t.Worst == (int)Severity.Cheat)
             {
                 t.AutoSaved = true;
