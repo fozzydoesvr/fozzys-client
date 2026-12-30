@@ -17,10 +17,10 @@ All of the mod's source code is in this repository, so you can read what it does
 
 ## Check that the download matches this code
 
-The SHA-256 of `FozzysModChecker.dll` 2.4.1 is:
+The SHA-256 of `FozzysModChecker.dll` 2.4.2 is:
 
 ```
-A8F5ECC90323F8A13FD8F2E852F051749EBAC3D71B45B95A3DBC4EAD62B4F716
+6D8DC8A28ED102C54EA6539FA8240C585FD2E5CF6EF0B5AEAB8DDABE662F67F2
 ```
 
 Check the file you downloaded:
@@ -60,16 +60,21 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 
 - `Mp4Writer.cs` calls Windows Media Foundation (`mfplat.dll`, `mfreadwrite.dll`) to save videos.
 - `Core.cs`, `Library.cs` and `PluginIds.cs` hold the names and checks for other mods. Names of cheat menus there are what it looks for, not things it contains.
+- `Logos.cs` draws the Steam, Meta and Oculus logos from outlines, taken from the CC0 [Simple Icons](https://github.com/simple-icons/simple-icons) set.
+- `WorldLight.cs` and `World.hlsl` are the Normal and Horror world shaders. The mod compiles `World.hlsl` with the shader compiler that comes with Windows (`d3dcompiler_47.dll`) and draws it straight through Direct3D 11. Nothing extra is downloaded or installed.
 - `SelfTest.cs` is test code. It's left out of the normal build.
 
 ## What it can't do
 
 - It can't look inside anyone's plugins folder. It only sees what a player's game sends to the room, so a fully hidden mod won't show.
+- Speed Boost and Pull Mod are named from how a player moves (`Moves.cs`). It takes about half a minute of running, and very weak settings look like normal play. It hasn't been tried on a real cheater yet.
+- A `?` next to a platform logo means it's a best guess, because that player's game didn't say.
 - "Suspicious" doesn't prove someone is cheating. Watch them before you report them.
+- The world shaders are screen effects, not real ray tracing: reflections, soft shadows and glow only use what's already on your screen. Only you see them. They can lower your FPS, most of all in the headset, and they've been tested on a PC screen but not in a headset yet.
 - PC players don't share prediction settings, and their hertz is an estimate.
 
 ## Disclaimer
 
 We are not liable for any of your bans. If you get banned with this, it's your fault.
 
-This is a fan-made mod. It isn't connected to Another Axiom or Gorilla Tag.
+This is a fan-made mod. It isn't connected to Another Axiom, Gorilla Tag, Valve or Meta. The Steam, Meta and Oculus logos belong to their owners.
