@@ -17,10 +17,10 @@ All of the mod's source code is in this repository, so you can read what it does
 
 ## Check that the download matches this code
 
-The SHA-256 of `FozzysModChecker.dll` 2.4.2 is:
+The SHA-256 of `FozzysModChecker.dll` 2.4.3 is:
 
 ```
-6D8DC8A28ED102C54EA6539FA8240C585FD2E5CF6EF0B5AEAB8DDABE662F67F2
+8837443C07255760B384464D52A45C0877A53658AC0475EE2A814B55A82662FB
 ```
 
 Check the file you downloaded:
@@ -66,11 +66,12 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 
 ## What it can't do
 
-- It can't look inside anyone's plugins folder. It only sees what a player's game sends to the room, so a fully hidden mod won't show.
+- It can't look inside anyone's plugins folder. It only sees what a player's game sends to the room, so a mod that hides its name can only be caught by what it does.
 - Speed Boost and Pull Mod are named from how a player moves (`Moves.cs`). It takes about half a minute of running, and very weak settings look like normal play. It hasn't been tried on a real cheater yet.
+- `Bypass.cs` looks for hidden mods: low gravity, teleporting, going through walls, tagging from far away, hiding outside the map, and erasing a mod name after sharing it. A mod that hides everything and is used gently can still be missed. Bad lag can look like some of these. This was tested with simulated players, not real cheaters.
 - A `?` next to a platform logo means it's a best guess, because that player's game didn't say.
 - "Suspicious" doesn't prove someone is cheating. Watch them before you report them.
-- The world shaders are screen effects, not real ray tracing: reflections, soft shadows and glow only use what's already on your screen. Only you see them. They can lower your FPS, most of all in the headset, and they've been tested on a PC screen but not in a headset yet.
+- The world shaders are screen effects, not real ray tracing: reflections, soft shadows and glow only use what's already on your screen. Only you see them. They can lower your FPS, most of all in the headset, and they show in both eyes when you play through SteamVR. That was tested with SteamVR's pretend headset, not a real one yet. They don't work in the standalone Quest version of the game, because this is a PC mod.
 - PC players don't share prediction settings, and their hertz is an estimate.
 
 ## Disclaimer
