@@ -150,6 +150,15 @@ namespace FozzysModChecker
             { "door", "l 4 3 4 21;l 4 21 13 21;l 13 21 13 16;l 4 3 13 3;l 13 3 13 8;d 9 12 1;l 13 12 22 12;l 22 12 18 16;l 22 12 18 8" },
             { "calendar", "l 3 3 21 3;l 21 3 21 19;l 21 19 3 19;l 3 19 3 3;l 3 14 21 14;l 8 17 8 22;l 16 17 16 22;d 8 10 1;d 12 10 1;d 16 10 1;d 8 6.5 1;d 12 6.5 1" },
             { "sun", "c 12 12 4.5;l 12 19 12 22;l 12 2 12 5;l 2 12 5 12;l 19 12 22 12;l 5 5 7 7;l 17 17 19 19;l 5 19 7 17;l 17 7 19 5" },
+            { "selfie", "c 8 16.5 3.5;l 2 3 4 9;l 4 9 12 9;l 12 9 14 3;l 12 9 19 17;l 17 18.5 21 15.5" },
+            { "glasses", "c 6.5 11 4;c 17.5 11 4;l 10.5 12 13.5 12;l 2.5 12 5 18;l 21.5 12 19 18" },
+            { "third", "c 17 16 3;l 12.5 4 14 10;l 14 10 20 10;l 20 10 21.5 4;l 1.5 8 7.5 8;l 7.5 8 7.5 14;l 7.5 14 1.5 14;l 1.5 14 1.5 8;l 7.5 11 11 13.5;l 7.5 11 11 8.5" },
+            { "drone", "c 5 18.5 3;c 19 18.5 3;c 5 5.5 3;c 19 5.5 3;l 7 16.5 17 7.5;l 17 16.5 7 7.5;d 12 12 3" },
+            { "more", "d 4.5 12 2.2;d 12 12 2.2;d 19.5 12 2.2" },
+            { "mic", "l 9.5 11 9.5 19;l 14.5 11 14.5 19;l 9.5 19 12 21;l 12 21 14.5 19;l 9.5 11 12 9;l 12 9 14.5 11;l 5.5 12 5.5 9;l 5.5 9 9 5.5;l 9 5.5 15 5.5;l 15 5.5 18.5 9;l 18.5 9 18.5 12;l 12 5.5 12 2;l 8 2 16 2" },
+            { "mute", "l 9.5 11 9.5 19;l 14.5 11 14.5 19;l 9.5 19 12 21;l 12 21 14.5 19;l 9.5 11 12 9;l 12 9 14.5 11;l 5.5 12 5.5 9;l 5.5 9 9 5.5;l 9 5.5 15 5.5;l 15 5.5 18.5 9;l 18.5 9 18.5 12;l 12 5.5 12 2;l 8 2 16 2;l 3 21 21 3" },
+            { "rotate", "l 3 2 3 14;l 3 14 9.5 14;l 9.5 14 9.5 2;l 9.5 2 3 2;l 13 2 22 2;l 22 2 22 8;l 22 8 13 8;l 13 8 13 2;l 6 18 18 18;l 18 18 18 12;l 15 15 18 11.5;l 18 11.5 21 15" },
+            { "timer", "c 12 11 7.5;l 12 11 12 16;l 12 11 15 11;l 9.5 21.5 14.5 21.5;l 12 18.5 12 21.5" },
             { "gear", "c 12 12 6.5;c 12 12 2.5;l 12 18.5 12 22;l 12 2 12 5.5;l 2 12 5.5 12;l 18.5 12 22 12;l 5 5 7.4 7.4;l 16.6 16.6 19 19;l 5 19 7.4 16.6;l 16.6 7.4 19 5" }
         };
 
@@ -415,6 +424,8 @@ namespace FozzysModChecker
         public void Set(string page, string heading, string text, int textSlots, IList<Row> items, bool grid)
         {
             Ui.Fit(title, heading.ToUpperInvariant(), 0.115f);
+            int people = Checker.Instance == null || !Plugin.UserCounter.Value ? -1 : Checker.Instance.Counter.People;
+            Ui.Fit(foot, people < 1 ? "fozzys mod checker" : "fozzys mod checker  -  " + CounterText.Short(people), 0.125f);
             foot.color = Color.Lerp(Ui.Accent, Color.white, 0.25f);
             body.gameObject.SetActive(textSlots > 0);
             body.rectTransform.sizeDelta = new Vector2(RowW, textSlots * RowStep - 0.003f);

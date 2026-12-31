@@ -13,15 +13,16 @@ namespace FozzysModChecker
     {
         public enum Shot { Held, FirstPerson, ThirdPerson, Follow, Spectate, Free, Orbit, Director }
         public static readonly string[] ShotNames = { "In your hand", "First person", "Third person", "Follow player", "Spectate", "Freecam", "Orbit", "Auto director" };
-        const float BodyW = 0.30f, BodyH = 0.185f, Grip = BodyW / 2 + 0.047f;
+        const float BodyW = 0.32f, BodyH = 0.205f, ScreenX = -0.0510f, ScreenY = 0.0105f, SideX = 0.1050f, SideWide = 0.0980f, SideHigh = 0.0275f, SideTop = 0.0830f, SideStep = 0.0290f, Grip = BodyW / 2 + 0.047f;
 
-        sealed class Key { public Block Back; public Vector3 Home; public Vector2 Size; public TextMeshPro Label; public Func<string> Text; public Action Press; public int Page; public Func<bool> On; public float Push; }
+        sealed class Key { public Block Back; public Vector3 Home; public Vector2 Size; public TextMeshPro Label; public Func<string> Text; public Action Press; public int Page; public Func<bool> On, Show; public float Push, Most; public Color Plain, Bright; public Material Icon; public Func<string> IconName; public string IconNow; }
+        static readonly Color White = new Color(0.93f, 0.93f, 0.91f), Grey = new Color(0.72f, 0.72f, 0.71f), Dark = new Color(0.045f, 0.045f, 0.05f), Ink = new Color(0.05f, 0.05f, 0.06f), Orange = new Color32(255, 158, 28, 255);
         readonly List<Key> keys = new List<Key>();
         readonly bool[] armed = { true, true };
         float nextPress, nextLabels, nearShown;
         int page;
         GameObject cover, backdrop;
-        TextMeshPro fovText, nearText;
+        TextMeshPro clock;
         Tracked target;
         public static readonly Vector3 HomeOffset = new Vector3(0f, 0.6f, -2.2f);
         Vector3 offset = HomeOffset;
@@ -169,39 +170,51 @@ namespace FozzysModChecker
                 for (int y = -1; y <= 1; y += 2)
                     Ui.Themed(t, "Bracket", 0.040f, 0.017f, 0.014f, 0.003f, Ui.Tone.Body).T.localPosition = new Vector3(side * (BodyW / 2 + 0.013f), y * 0.056f, 0.004f);
             }
-            var label = Ui.Text(t, "Name", 0.088f, new Vector2(BodyW - 0.02f, 0.014f), TextAlignmentOptions.Center);
-            label.transform.localPosition = new Vector3(0, 0.082f, -0.002f);
-            label.text = "fozzys camera mod";
+            var label = Ui.Text(t, "Name", 0.062f, new Vector2(BodyW - 0.05f, 0.011f), TextAlignmentOptions.Center);
+            label.transform.localPosition = new Vector3(0, -0.0925f, -0.002f);
+            label.text = "FOZZYS CAMERA MOD";
 
-            Ui.Themed(t, "Frame", 0.215f, 0.125f, 0.003f, 0.004f, Ui.Tone.Accent).T.localPosition = new Vector3(0.033f, 0.012f, -0.003f);
-            new Block(t, "Behind", 0.2085f, 0.1185f, 0.001f, 0.002f, new Color(0.03f, 0.03f, 0.035f)).T.localPosition = new Vector3(0.033f, 0.012f, -0.0036f);
+            new Block(t, "Face", 0.310f, 0.1815f, 0.002f, 0.003f, Dark).T.localPosition = new Vector3(0, 0.0075f, -0.002f);
             screen = Ui.Quad(t, "Screen", 1f, null, 3);
-            screen.transform.localPosition = new Vector3(0.033f, 0.012f, -0.0045f);
-            screen.transform.localScale = new Vector3(0.2067f, 0.11625f, 1f);
-            var c = new Block(t, "Cover", 0.209f, 0.119f, 0.002f, 0.003f, new Color(0.10f, 0.10f, 0.11f));
-            c.T.localPosition = new Vector3(0.033f, 0.012f, -0.0065f);
+            screen.transform.localPosition = new Vector3(ScreenX, ScreenY, -0.0035f);
+            var c = new Block(t, "Cover", 0.2067f, 0.1165f, 0.002f, 0.003f, Dark);
+            c.T.localPosition = new Vector3(ScreenX, ScreenY, -0.0065f);
             cover = c.T.gameObject;
-            status = Ui.Text(t, "Status", 0.058f, new Vector2(0.195f, 0.010f), TextAlignmentOptions.Left);
-            status.transform.localPosition = new Vector3(0.033f, -0.039f, -0.0085f);
-            light = Ui.Quad(t, "Light", 0.009f, Icons.Dot, 6);
-            light.transform.localPosition = new Vector3(-0.138f, 0.082f, -0.002f);
+            status = Ui.Text(t, "Status", 0.052f, new Vector2(0.195f, 0.010f), TextAlignmentOptions.Left);
+            status.transform.localPosition = new Vector3(ScreenX, -0.0415f, -0.0085f);
+            clock = Ui.Text(t, "Clock", 0.085f, new Vector2(0.046f, 0.020f), TextAlignmentOptions.Center);
+            clock.transform.localPosition = new Vector3(0.0285f, -0.0665f, -0.0045f);
+            light = Ui.Quad(t, "Light", 0.008f, Icons.Dot, 6);
+            light.transform.localPosition = new Vector3(0.147f, -0.0925f, -0.002f);
 
-            var big = new Vector2(0.058f, 0.034f);
-            Add(-1, new Vector2(-0.112f, 0.053f), big, () => page == 0 ? "MISC" : page == 1 ? "MISC 2" : page == 2 ? "MISC 3" : "BACK", () => page = (page + 1) % 4, () => page != 0);
-            Add(-1, new Vector2(-0.112f, 0.012f), big, () => "SELFIE", Selfie, () => IsSelfie);
-            Add(-1, new Vector2(-0.112f, -0.029f), big, () => "FOLLOW\nPLAYER", () => Use(Mode == Shot.Follow ? Shot.Held : Shot.Follow), () => Mode == Shot.Follow);
-            var small = new Vector2(0.021f, 0.019f);
-            Add(-1, new Vector2(-0.128f, -0.070f), small, () => "-", () => Fov(-5), null);
-            Add(-1, new Vector2(-0.046f, -0.070f), small, () => "+", () => Fov(5), null);
-            Add(-1, new Vector2(0.004f, -0.070f), small, () => "-", () => Near(-1), null);
-            Add(-1, new Vector2(0.126f, -0.070f), small, () => "+", () => Near(1), null);
-            Add(0, new Vector2(0.121f, 0.059f), new Vector2(0.025f, 0.016f), () => "Flip", Flip, () => Flipped);
-            fovText = Ui.Text(t, "Fov", 0.10f, new Vector2(0.056f, 0.026f), TextAlignmentOptions.Center); fovText.transform.localPosition = new Vector3(-0.087f, -0.070f, -0.002f);
-            nearText = Ui.Text(t, "Near", 0.10f, new Vector2(0.096f, 0.026f), TextAlignmentOptions.Center); nearText.transform.localPosition = new Vector3(0.065f, -0.070f, -0.002f);
+            Tab(0, "selfie", "SELFIE", () => { if (Mode != Shot.Held) Selfie(); }, () => Mode == Shot.Held);
+            Tab(1, "glasses", "FIRST PERSON", () => Use(Shot.FirstPerson), () => Mode == Shot.FirstPerson);
+            Tab(2, "third", "THIRD PERSON", () => Use(Shot.ThirdPerson), () => Mode == Shot.ThirdPerson);
+            Tab(3, "drone", "DRONE", () => Use(Shot.Free), () => Mode == Shot.Free);
+            Tab(4, "more", "MORE", () => page = (page + 1) % 4, () => page != 0);
+
+            Count(0, "FOV", () => Plugin.CamFov.Value.ToString("0"), Fov, 5, null);
+            Count(1, "SMOOTHNESS", () => Plugin.CamSmooth.Value == 0 ? "OFF" : Plugin.CamSmooth.Value.ToString(), Smooth, 1, null);
+            Count(2, "DISTANCE", () => Plugin.CamDistance.Value.ToString("0.0"), Distance, 1, () => Mode == Shot.ThirdPerson);
+            Side(3, () => "FLIP", Flip, () => Flipped, () => Mode == Shot.ThirdPerson);
+            Side(2, () => "FLIP", Flip, () => Flipped, () => Mode == Shot.Held);
+            Side(3, () => "FOLLOW ME", () => Plugin.CamFollow.Value = !Plugin.CamFollow.Value, () => Plugin.CamFollow.Value, () => Mode == Shot.Held);
+            Count(2, "FLY SPEED", () => FlySpeed.ToString("0.0"), by => FlySpeed = Mathf.Clamp(FlySpeed + by * 0.5f, 0.5f, 15f), 1, () => Mode == Shot.Free);
+            Side(3, () => "FILM " + TargetName, NextTarget, null, () => Mode != Shot.Held && Mode != Shot.Free && Mode != Shot.ThirdPerson);
+            Side(4, () => "FILM " + TargetName, NextTarget, null, () => Mode == Shot.ThirdPerson);
+            Count(2, "NEAR CLIP", () => Plugin.CamNear.Value.ToString("0.00"), Near, 1, () => Mode != Shot.Held && Mode != Shot.Free && Mode != Shot.ThirdPerson);
+
+            Low(0, () => Plugin.CamVoice.Value > 0 ? "mic" : "mute", () => "", () => Plugin.CamVoice.Value = Plugin.CamVoice.Value > 0 ? 0f : 1.5f, null);
+            Low(1, () => "rotate", () => "", ToggleTall, () => Plugin.CamTall.Value);
+            Low(2, null, () => Plugin.CamHeight.Value >= 1080 ? "HD" : "SD", NextQuality, null);
+            Low(3, () => "camera", () => "", Photo, null);
+            Low(4, () => "timer", () => "", Timer, () => timerAt > 0);
+            var rec = Add(-1, new Vector2(SideX, -0.0665f), new Vector2(SideWide, 0.030f), () => Recording ? "STOP" : "RECORD", ToggleRecording, () => Recording);
+            rec.Bright = Ui.Red; rec.Most = 0.15f;
 
             Grid(1, 0, () => Recording ? "STOP " + Clock : "RECORD", ToggleRecording, () => Recording);
             Grid(1, 1, () => "PHOTO", Photo, null);
-            Grid(1, 2, () => "HAND CAM", HandCam, () => Mode == Shot.Held && !Flipped);
+            Grid(1, 2, () => "BACK CAM", HandCam, () => Mode == Shot.Held && !Flipped);
             Grid(1, 3, () => "THIRD\nPERSON", () => Use(Shot.ThirdPerson), () => Mode == Shot.ThirdPerson);
             Grid(1, 4, () => "FREECAM", () => Use(Shot.Free), () => Mode == Shot.Free);
             Grid(1, 5, () => "SPECTATE", () => Use(Shot.Spectate), () => Mode == Shot.Spectate);
@@ -252,20 +265,70 @@ namespace FozzysModChecker
             MakePicture();
         }
 
-        void Add(int onPage, Vector2 at, Vector2 size, Func<string> text, Action press, Func<bool> on)
+        Key Add(int onPage, Vector2 at, Vector2 size, Func<string> text, Action press, Func<bool> on)
         {
-            var home = new Vector3(at.x, at.y, onPage < 0 ? -0.006f : -0.012f);
-            var b = new Block(model.transform, "Key", size.x, size.y, 0.006f, 0.0035f, Ui.Button);
+            var home = new Vector3(at.x, at.y, onPage < 0 ? -0.007f : -0.012f);
+            var b = new Block(model.transform, "Key", size.x, size.y, 0.005f, 0.0022f, White);
             b.T.localPosition = home;
-            var l = Ui.Text(b.T, "Text", 0.075f, new Vector2(size.x - 0.003f, size.y - 0.002f), TextAlignmentOptions.Center);
+            var l = Ui.Text(b.T, "Text", 0.075f, new Vector2(size.x - 0.004f, size.y - 0.002f), TextAlignmentOptions.Center);
             l.transform.localPosition = new Vector3(0, 0, -0.0012f);
-            l.lineSpacing = -14f;
-            keys.Add(new Key { Back = b, Home = home, Size = size, Label = l, Text = text, Press = press, Page = onPage, On = on });
+            l.lineSpacing = -14f; l.color = Ink;
+            var k = new Key { Back = b, Home = home, Size = size, Label = l, Text = text, Press = press, Page = onPage, On = on, Plain = White, Bright = Orange, Most = 0.088f };
+            keys.Add(k);
+            return k;
+        }
+
+        void Paint(Key k, Func<string> icon, float size, float up)
+        {
+            var q = Ui.Quad(k.Back.T, "Icon", size, Icons.Get(icon()), 5);
+            q.transform.localPosition = new Vector3(0, up, -0.0009f);
+            k.Icon = q.sharedMaterial; k.Icon.color = Ink; k.IconName = icon; k.IconNow = icon();
+        }
+
+        void Tab(int slot, string icon, string name, Action press, Func<bool> on)
+        {
+            var k = Add(-1, new Vector2(ScreenX + (slot - 2) * 0.0414f, 0.0835f), new Vector2(0.0400f, 0.0265f), () => name, press, on);
+            Paint(k, () => icon, 0.0165f, 0.0042f);
+            k.Label.rectTransform.sizeDelta = new Vector2(0.0375f, 0.0065f);
+            k.Label.transform.localPosition = new Vector3(0, -0.0088f, -0.0012f);
+            k.Most = 0.046f;
+        }
+
+        void Low(int slot, Func<string> icon, Func<string> text, Action press, Func<bool> on)
+        {
+            var k = Add(-1, new Vector2(-0.1390f + slot * 0.0315f, -0.0665f), new Vector2(0.0300f, 0.030f), text, press, on);
+            if (icon != null) Paint(k, icon, 0.021f, 0);
+            k.Most = 0.13f;
+        }
+
+        void Side(int slot, Func<string> text, Action press, Func<bool> on, Func<bool> show)
+        {
+            var k = Add(-1, new Vector2(SideX, SideTop - slot * SideStep), new Vector2(SideWide, SideHigh), text, press, on);
+            k.Most = 0.125f; k.Show = show;
+        }
+
+        void Count(int slot, string name, Func<string> value, Action<int> change, int by, Func<bool> show)
+        {
+            float y = SideTop - slot * SideStep;
+            var tile = Add(-1, new Vector2(SideX, y), new Vector2(SideWide, SideHigh), value, null, null);
+            tile.Label.rectTransform.sizeDelta = new Vector2(0.048f, 0.017f);
+            tile.Label.transform.localPosition = new Vector3(0, -0.0035f, -0.0012f);
+            tile.Most = 0.14f; tile.Show = show;
+            var small = Ui.Text(tile.Back.T, "Name", 0.046f, new Vector2(SideWide - 0.008f, 0.007f), TextAlignmentOptions.Left);
+            small.transform.localPosition = new Vector3(0, 0.0092f, -0.0012f);
+            small.text = name; small.color = Ink;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int step = side * by;
+                string sign = side < 0 ? "-" : "+";
+                var k = Add(-1, new Vector2(SideX + side * 0.0365f, y - 0.0035f), new Vector2(0.0185f, 0.0165f), () => sign, () => change(step), null);
+                k.Home.z = -0.0106f; k.Plain = Grey; k.Most = 0.13f; k.Show = show;
+            }
         }
 
         void Grid(int onPage, int slot, Func<string> text, Action press, Func<bool> on)
         {
-            Add(onPage, new Vector2(0.033f + (slot % 3 - 1) * 0.0675f, 0.054f - slot / 3 * 0.0265f), new Vector2(0.063f, 0.0225f), text, press, on);
+            Add(onPage, new Vector2(ScreenX + (slot % 3 - 1) * 0.0685f, ScreenY + 0.0435f - slot / 3 * 0.0290f), new Vector2(0.0660f, 0.0270f), text, press, on);
         }
 
         public List<Row> Rows()
@@ -282,6 +345,9 @@ namespace FozzysModChecker
             add("Player to film", TargetName, true, NextTarget);
             add("FOV -", Plugin.CamFov.Value.ToString("0"), true, () => Fov(-5));
             add("FOV +", Plugin.CamFov.Value.ToString("0"), true, () => Fov(5));
+            add("Third person distance -", Plugin.CamDistance.Value.ToString("0.0"), true, () => Distance(-1));
+            add("Third person distance +", Plugin.CamDistance.Value.ToString("0.0"), true, () => Distance(1));
+            add("Selfie camera follows me", Plugin.CamFollow.Value ? "Enabled" : "Disabled", Plugin.CamFollow.Value, () => Plugin.CamFollow.Value = !Plugin.CamFollow.Value);
             add("Near clip -", Plugin.CamNear.Value.ToString("0.00"), true, () => Near(-1));
             add("Near clip +", Plugin.CamNear.Value.ToString("0.00"), true, () => Near(1));
             add("Smoothing -", Plugin.CamSmooth.Value + " / 10", true, () => Smooth(-1));
@@ -345,6 +411,7 @@ namespace FozzysModChecker
         }
 
         public void Fov(int by) { Plugin.CamFov.Value = Mathf.Clamp(Plugin.CamFov.Value + by, 30f, 130f); }
+        public void Distance(int by) { Plugin.CamDistance.Value = Mathf.Clamp(Mathf.Round((Plugin.CamDistance.Value + by * 0.2f) * 10f) / 10f, 0.8f, 6f); }
         public void Smooth(int by) { Plugin.CamSmooth.Value = Mathf.Clamp(Plugin.CamSmooth.Value + by, 0, 10); }
         public void Near(int by)
         {
@@ -415,8 +482,8 @@ namespace FozzysModChecker
             if (labels)
             {
                 nextLabels = Time.unscaledTime + 0.2f;
-                fovText.text = "FOV\n<size=75%>" + Plugin.CamFov.Value.ToString("0") + "</size>";
-                nearText.text = "NEAR CLIP\n<size=75%>" + Plugin.CamNear.Value.ToString("0.00") + "</size>";
+                clock.text = Recording ? Clock : timerAt > 0 ? Mathf.CeilToInt(timerAt - Time.unscaledTime).ToString() : "0:00";
+                clock.color = Recording ? Ui.Red : timerAt > 0 ? Ui.Yellow : new Color(0.55f, 0.55f, 0.58f);
             }
             Vector3 right = tagger.rightHandTriggerCollider.transform.position, left = tagger.leftHandTriggerCollider.transform.position;
             #if SELFTEST
@@ -425,14 +492,16 @@ namespace FozzysModChecker
             Key hitR = null, hitL = null;
             foreach (var k in keys)
             {
-                bool show = k.Page < 0 || k.Page == page;
+                bool show = (k.Page < 0 || k.Page == page) && (k.Show == null || k.Show());
                 if (k.Back.T.gameObject.activeSelf != show) k.Back.T.gameObject.SetActive(show);
                 if (!show) continue;
-                if (labels) Ui.Fit(k.Label, k.Text(), k.Size.x < 0.022f ? 0.13f : k.Size.x < 0.03f ? 0.075f : 0.088f);
+                if (labels) Ui.Fit(k.Label, k.Text(), k.Most);
                 k.Push = Mathf.MoveTowards(k.Push, 0, Time.unscaledDeltaTime * 5f);
                 bool on = k.On != null && k.On();
-                k.Back.SetColor(on ? Ui.Accent : Ui.Button);
+                k.Back.SetColor(on ? k.Bright : k.Plain);
+                if (k.IconName != null && k.IconNow != k.IconName()) { k.IconNow = k.IconName(); var was = k.Icon.mainTexture; k.Icon.mainTexture = Icons.Get(k.IconNow); UnityEngine.Object.Destroy(was); }
                 k.Back.T.localPosition = k.Home + new Vector3(0, 0, (on ? 0.0018f : 0) + k.Push * 0.003f);
+                if (k.Press == null) continue;
                 if (hitR == null && holding != 1 && Inside(k, right)) hitR = k;
                 if (hitL == null && holding != -1 && !owner.View.Visible && Inside(k, left)) hitL = k;
             }
@@ -686,10 +755,24 @@ namespace FozzysModChecker
             bool trigger = holding == 1 ? input.rightControllerIndexFloat > 0.6f : holding == -1 && input.leftControllerIndexFloat > 0.6f;
             if (trigger && !wasTrigger) { ToggleRecording(); owner.View.Click.Play("keyboardclick", holding == -1); GorillaTagger.Instance.StartVibration(holding == -1, 0.4f, 0.08f); }
             wasTrigger = trigger;
-            if (holding == 0) return;
+            if (holding == 0) { Float(s); return; }
             var hand = player.GetControllerTransform(holding == -1);
             model.transform.position = hand.TransformPoint(holdPos);
             model.transform.rotation = hand.rotation * holdRot;
+        }
+
+        Vector3 drift;
+        void Float(float s)
+        {
+            if (!Plugin.CamFollow.Value || Mode != Shot.Held) { drift = Vector3.zero; return; }
+            Vector3 head = Camera.main.transform.position, at = model.transform.position, away = at - head;
+            Vector3 flat = Vector3.ProjectOnPlane(away, Vector3.up);
+            if (flat.sqrMagnitude < 0.0001f) flat = Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up);
+            if (away.sqrMagnitude > 400f * s * s) { model.transform.position = head + flat.normalized * 1.1f * s; drift = Vector3.zero; return; }
+            Vector3 want = head + flat.normalized * Mathf.Clamp(flat.magnitude, 0.6f * s, 1.4f * s) + Vector3.up * Mathf.Clamp(away.y, -0.25f * s, 0.35f * s);
+            at = Vector3.SmoothDamp(at, want, ref drift, 0.35f, Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+            Quaternion face = Quaternion.LookRotation(at - head + Vector3.up * 0.001f);
+            model.transform.SetPositionAndRotation(at, Quaternion.Slerp(model.transform.rotation, face, 1f - Mathf.Exp(-6f * Mathf.Min(Time.unscaledDeltaTime, 0.1f))));
         }
 
         void TryGrab(Transform hand, int which, float s)
@@ -756,7 +839,7 @@ namespace FozzysModChecker
                         rot = LookAt(pos, who.position);
                         break;
                     case Shot.ThirdPerson:
-                        pos = Clear(who.position, who.position + (facing * (Flipped ? 2.2f : -2.2f) + Vector3.up * 0.6f) * size);
+                        pos = Clear(who.position, who.position + (facing * (Flipped ? 1f : -1f) + Vector3.up * 0.27f) * Mathf.Clamp(Plugin.CamDistance.Value, 0.8f, 6f) * size);
                         rot = LookAt(pos, who.position);
                         break;
                     default:

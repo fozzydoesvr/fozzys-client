@@ -124,6 +124,8 @@ namespace FozzysModChecker
             foreach (var s in signs) if (s.Sign != null) s.Sign.sharedMaterials = s.Before;
         }
 
+        static string Online { get { return Checker.Instance == null ? "" : Checker.Instance.Counter.Line; } }
+
         void ShowBoard()
         {
             if (room == null)
@@ -157,9 +159,8 @@ namespace FozzysModChecker
             if (oldTitle != null) title.transform.position = oldTitle.transform.position - oldTitle.transform.forward * 0.012f;
             if (oldBody != null) body.transform.position = oldBody.transform.position - oldBody.transform.forward * 0.012f;
             PlaceInvite();
-            string say = "Thank you for using fozzys mod checker!\n\nIf you want to support me, you can support me by joining the Discord."
-                + "\n\n" + Clean.Text(Plugin.Invite, 40) + "\n\nWe are not liable for any of your bans. If you get banned with this, it's your fault."
-                + (Checker.Instance != null && Checker.Instance.Counter.Line.Length > 0 ? "\n\n" + Checker.Instance.Counter.Line : "");
+            string say = "Thank you for using fozzys mod checker!" + (Online.Length > 0 ? "\n\n<size=125%>" + Online + "</size>" : "") + "\n\nIf you want to support me, you can support me by joining the Discord."
+                + "\n\n" + Clean.Text(Plugin.Invite, 40) + "\n\nWe are not liable for any of your bans. If you get banned with this, it's your fault.";
             if (body.text != say) body.text = say;
             if (!title.gameObject.activeSelf) { title.gameObject.SetActive(true); body.gameObject.SetActive(true); }
         }
