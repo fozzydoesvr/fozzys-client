@@ -17,10 +17,10 @@ All of the mod's source code is in this repository, so you can read what it does
 
 ## Check that the download matches this code
 
-The SHA-256 of `FozzysModChecker.dll` 2.4.4 is:
+The SHA-256 of `FozzysModChecker.dll` 2.4.5 is:
 
 ```
-545F0D363D50EC5B638121A239A8CD32B859C05A0DCAD545146BA5443F2DC3C9
+A5B3411A874809BD4B5636E2B505F7AA0C6F1849F06EC4D374B9AE2881285E5F
 ```
 
 Check the file you downloaded:
@@ -54,7 +54,7 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 - It asks the game's own account service (PlayFab) when players in your room made their accounts. Turn this off with `AccountDates`.
 - The Discord buttons open the invite in your PC's browser, and only when you press them.
 - Reports go through the game's own system, and only when you press the button.
-- `Counter.cs` can count how many people are using the mod by sending a random code that changes every start. No address is set in this version, so it sends nothing. Turn it off with `UserCounter`.
+- `Counter.cs` counts how many people have the mod open right now. While the game runs, it stays connected to a free public message service (`broker.hivemq.com`, encrypted) and shares one random code that changes every start. It never sends your name, account or room, but like any website the service can see your internet address. The number is not protected against someone faking it. Turn it off with `UserCounter` or "People online now" in Settings.
 
 **Things worth looking at in the code**
 
@@ -71,7 +71,7 @@ If your game is somewhere else, add `-Game "D:\path\to\Gorilla Tag"`. The result
 - `Bypass.cs` looks for hidden mods: low gravity, teleporting, going through walls, tagging from far away, hiding outside the map, and erasing a mod name after sharing it. A mod that hides everything and is used gently can still be missed. Bad lag can look like some of these. This was tested with simulated players, not real cheaters.
 - `Actions.cs`, `Watch.cs` and `Reports.cs` read network messages: erased or faked mod names, message spam, kick messages, and the reports the game's own cheat checks make. They only read, and never block or change anything. Bad lag can set some of them off. A mod that erased its name before you joined can't be seen this way.
 - World scale is a guess from how someone's hands move. Some long arm mods look exactly the same.
-- The detector total counts every way of catching someone. It isn't the number of mods. It knows 926 mods and menus by name.
+- The detector total counts every way of catching someone. It isn't the number of mods. It knows 1,287 mods and menus by name.
 - A `?` next to a platform logo means it's a best guess, because that player's game didn't say.
 - "Suspicious" doesn't prove someone is cheating. Watch them before you report them.
 - The world shaders are screen effects, not real ray tracing: reflections, soft shadows and glow only use what's already on your screen. Only you see them. They can lower your FPS, most of all in the headset, and they show in both eyes when you play through SteamVR. That was tested with SteamVR's pretend headset, not a real one yet. They don't work in the standalone Quest version of the game, because this is a PC mod.
