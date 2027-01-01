@@ -19,7 +19,24 @@ namespace FozzysModChecker
             "com.f0.mods.nylox.wtf.menu=Nylox;com.alta.gorillatag.unlock=Unlock VIM;com.goldentrophy.gorillatag.forevercosmetx=Forever CosmetX;ASTRE_Temp_V2=Astre;" +
             "XENONTEMP=Xenon;GKongMenu=GKong Menu;ControlMod=Control Menu;org.seralyth.gorillatag.seralythmenu=Seralyth;Juul_=Juul;com.peanut.speedboost=Speed Boost Mod;" +
             "ProjectileLib=Projectile Lib;KahoMod=Kaho Menu;FuzeMod=Fuze Menu;FrizMod=Friz Mod;h1dd3n=Hidden Menu;CCM_V3=CCM V3;hgrhngio=Resurgence;seralythium=Seralyth;" +
-            "ur actually so weird for making a mod checker LMAO get a life kid=Malachi Menu";
+            "ur actually so weird for making a mod checker LMAO get a life kid=Malachi Menu" +
+            ";CosmeticX=Cosmetic X;ColossalCheatMenu=Colossal Cheat Menu;ColossalCheatMenu V2=Colossal Cheat Menu" +
+            ";ShibaGTMenu=ShibaGT;ShibaGTMod=ShibaGT;shibagtv2=ShibaGT;ShibaGTPurple=ShibaGT;ShibaGTLight=ShibaGT;iimenuv2=ii's Stupid Menu;iiCustomMenu=ii's Stupid Menu" +
+            ";iiMenuPlus=ii's Stupid Menu;iimenu_free=ii's Stupid Menu;iiMenuPaid=ii's Stupid Menu;iimenu2024=ii's Stupid Menu;Obsidian.lol=Obsidian" +
+            ";Oblivion=Oblivion;Resurgence=Resurgence;Asteroid Lite=Asteroid;Coke Cosmetx=Coke CosmetX;Juul=Juul;ColossalCheatMenu V3=Colossal Cheat Menu;voidmenu=Void.Client" +
+            ";VoidPro=Void.Client;orbitmenu=Orbit Menu;orbitsigma=Orbit Menu;OrbitPro=Orbit Menu;sigmacheat=Sigma Menu;resurgencemenu=Resurgence;resurgencev2=Resurgence" +
+            ";ResurgenceSigma=Resurgence;ResurgenceReborn=Resurgence;violet=Violet Menu;violetv2=Violet Menu;Violet On Top V2=Violet Menu;VioletUser=Violet Menu;VioletFreePlus=Violet Menu" +
+            ";atlasmenu=Atlas Menu;atlasreborn=Atlas Menu;AsteroidLiteV2=Asteroid;AsteroidPro=Asteroid;asteroid_plus=Asteroid;oblivionpro=Oblivion;oblivionrebirth=Oblivion" +
+            ";oblivionv2=Oblivion;oblivion_menu=Oblivion;hiddenv2=Hidden Menu;hiddenmod=Hidden Menu;eyerockmenu=Eyerock;eyerocksigma=Eyerock;sigmamenu=Sigma Menu;sigmacheats=Sigma Menu" +
+            ";sigma=Sigma;sigmav2=Sigma Menu;sigmamod=Sigma Menu;Poltergeist=Poltergeist;poltergeistmenu=Poltergeist;AuroraMenu=Aurora Menu;aurora=Aurora Menu;kaho=Kaho Menu" +
+            ";kahomenu=Kaho Menu;KahoCheats=Kaho Menu;genesisv2=ShibaGT Genesis;DarkShiba=ShibaGT;ShibaGTDarkV2=ShibaGT;ShibaGT Premium=ShibaGT;ShibaGTSigma=ShibaGT" +
+            ";EluxPro=Elux;EluxV2=Elux;EluxMenu=Elux;ObsidianPlus=Obsidian;obsidianv2=Obsidian;Obsidian.lol V2=Obsidian;HiddenV3=Hidden Menu;JuulPro=Juul;JuulV2=Juul" +
+            ";fuzemenu=Fuze Menu;Scythe=Scythe Menu;scythemenu=Scythe Menu;Zenith=Zenith;zenithmenu=Zenith;SeralythPro=Seralyth;seralythv2=Seralyth;SeraylthLite=Seralyth" +
+            ";iiMenu=ii's Stupid Menu;iiMenu_Loader=ii's Stupid Menu;iiMenu_Preferences=ii's Stupid Menu;Seralyth=Seralyth;shibex=Shibex;rexon=Rexon Menu" +
+            ";Explicit Menu=Explicit Menu;Euphoria=Euphoria;RexonPAID=Rexon Menu;phantom=Phantom Menu;serum=Serum;nexussize=Prime Menu" +
+            ";safelua=Seralyth Console;iiadmin=Admin Console;gorillatag.console=Admin Console;devconsole=Admin Console;debugconsole=Admin Console;exec-safe=Admin Console" +
+            ";mrbg0hkghncyy4A1zcf7ahg78=Unknown Cheat Menu;eeeeeeee=Metadata Mod;lunar and oatmeal are sigma=Metadata Custom OS;frhiugvhrejughejuruij_fhbuijerbfjkvbrehjbv/uithbuyreghuyhvferwu_jrjegjuu.ireji/girenhguerhn=Resurgence" +
+            ";PremiumModMenu=Premium Mod Menu;VipModMenu=Vip Mod Menu;VIPMenu=Vip Mod Menu;VipMods=Vip Mod Menu;Pay2Win=Pay2Win;Pay2WinModer=Pay2Win";
 
         public const string ModTags =
             "chudos.battleship.v1=Chud OS;chudos.cameraConsent.v1=Chud OS;chudos.draft.v1=Chud OS;chudos.hands.v1=Chud OS;chudos.highfive.v1=Chud OS;" +
@@ -40,7 +57,29 @@ namespace FozzysModChecker
             "com.goldentrophy.gorillatag.fortniteemotewheel=Fortnite Emote Wheel;com.goldentrophy.gorillatag.librepad=LibrePad;com.imudtrust.gorillatag.librepad=LibrePad;" +
             "dev.gorillainfowatch=Gorilla Info Watch;GorillaBody 4.0.0=Gorilla Body;Open Body Tracking By Ivy ~ (2.1.0)=Open Body Tracking By Ivy;gphysversion=GPhys;" +
             "FPS-Nametages for Zlothy=FPS Tags;FPS-Nametags by Zlothy=FPS Tags;Zloth-RecRoomRig V2=Rec Room Rig;TooMuchInfo V2=Too Much Info;Za5fih=FPS Tags;LBjubZwL9=FPS Tags;" +
-            "JSqLs2JEvXZJ6ei=FPS Tags;VJx0HKTY=FPS Tags;lfae3j=FPS Tags;va7bLsuhWVsqNkH=FPS Tags;WuC97WZ67=FPS Tags;Gw0ybcNDar=FPS Tags";
+            "JSqLs2JEvXZJ6ei=FPS Tags;VJx0HKTY=FPS Tags;lfae3j=FPS Tags;va7bLsuhWVsqNkH=FPS Tags;WuC97WZ67=FPS Tags;Gw0ybcNDar=FPS Tags" +
+            ";OverlayTAG=Overlay TAG;MonkeSmartphone=Monke Smartphone;Bark=Bark;Monke Click=Monke Click;Monke Realism=Monke Realism" +
+            ";MonkeHavoc=Monke Havoc;BetterNametagsCN=Better Nametags;BetterNametagsPR=Better Nametags;BetterNametagsPC=Better Nametags;BetterNametagsFO=Better Nametags" +
+            ";BetterNametags=Better Nametags;GorillaInfoWatch=Gorilla Info Watch;GorillaCraft=Gorilla Craft;GorillaVehicles=Gorilla Vehicles;Gorilla Media Display=Gorilla Media Display" +
+            ";Room Utils IW=Room Utils IW;Simple Boards=Simple Boards;Custom Cosmetics=Custom Cosmetics;PlayerModels=Player Models;GorillaTrial=Gorilla Trial" +
+            ";GorillaInfo=Gorilla Info;GorillaAmongUs=Gorilla Among Us;GorillaDrift=Gorilla Drift;Zlothy FPS Tags=ZlothY FPS Tags;Zloth Rec Room Rig=Rec Room Rig;Spectape=Spectape" +
+            ";CosmeticXT=CosmeticXT;Kosmetics=Kosmetics;KosmeticsPro=Kosmetics;KosmeticsPlus=Kosmetics;ColorMod=Custom Player Color;CustomMaterialRGBA=Custom Player Color" +
+            ";CustomRGBA=Custom Player Color;PlayerMaterialRGBA=Custom Player Color;GorillaCart=Gorilla Cart;GorillaKart=Gorilla Kart;GorillaBowling=Gorilla Bowling" +
+            ";GorillaBoxing=Gorilla Boxing;GorillaWeightRoom=Gorilla Weight Room;BeerCanMod=Beer Can Mod;BeerCans=Beer Can Mod;GuitarMonke=Guitar Monke;PianoMonke=Piano Monke" +
+            ";SockMonke=Sock Monke;MonkeTie=Monke Tie;SnowballMod=Snowball Mod;SnowballEnabled=Snowball Mod;SnowballThrower=Snowball Mod;BodyScale=Body Scaler;BodyScaler=Body Scaler" +
+            ";GorillaBody=Gorilla Body;BodyTracker=Body Tracker;MonkeHeight=Monke Scale;MonkeScale=Monke Scale;FrienderPro=Friend Manager;FriendManager=Friend Manager" +
+            ";FriendsListPro=Friend Manager;FriendsToFollow=Friend Manager;CustomGamemode=Custom Gamemode;VibeCheck=Vibe Check;VibecheckMod=Vibe Check;SpotifySync=Spotify Sync" +
+            ";MonkeDiscord=Monke Discord;CustomMusic=Custom Music;CosmeticTrails=Cosmetic Trails;TrailMod=Trail Mod;RainbowTrail=Rainbow Trail;MonkeTrail=Monke Trail" +
+            ";TagCounter=Tag Counter;LeaveCounter=Leave Counter;CustomTag=Custom Tag;AutoTag=Auto Tag;TagTime=Tag Time;TagTools=Tag Tools;StumpComputer=Stump Computer" +
+            ";MonkePaint=Monke Paint;PaintBrush=Paint Brush;GorillaStatus=Gorilla Status;GorillaWatchPlus=Gorilla Watch Plus;WatchPlus=Gorilla Watch Plus;WhoIsCheatingPublic=Who Is Cheating Public" +
+            ";HPDisplay=HP Display;FPSDisplay=FPS Display;gorillafps=Gorilla FPS;LatencyDisplay=Latency Display;SpectateMod=Spectate Mod;specmod=Spectate Mod;MonkeFollow=Monke Follow" +
+            ";FollowTools=Follow Tools;AvatarMod=Avatar Mod;CustomAvatar=Custom Avatar;AvatarSync=Avatar Sync;EscapeRoom=Escape Room;LobbyUtilsPlus=Lobby Utils Plus" +
+            ";GorillaLobby=Gorilla Lobby;ZlothY Dances=ZlothY Dances;Profile Pictures=Profile Pictures;BarkMenu=Bark;TooMuchInfo=Too Much Info" +
+            ";zlothyfps=ZlothY FPS Tags;zlothytags=ZlothY FPS Tags;zlothv2=ZlothY FPS Tags;zlothypublic=ZlothY FPS Tags;fpsnametagszlothy=ZlothY FPS Tags;ybaloader=Ybaloader" +
+            ";To2CheckMod=Sakuraa Checker;sakuraacheck=Sakuraa Checker;Skraa=Sakuraa Checker;sakuraamenu=Sakuraa Checker;tmi=Too Much Info;tmi_v2=Too Much Info;TooMuchInfoPro=Too Much Info" +
+            ";SoundboardMod=Soundboard Mod;SoundBox=Soundboard Mod;VoiceChanger=Voice Changer;VoiceMod=Voice Changer;MonkeSoundboard=Monke Soundboard;AirShockMod=Air Shock" +
+            ";AirShocked=Air Shock;BarkMenuPro=Bark;BarkMenuPlus=Bark;barkmenu_v2=Bark;BarkV2=Bark;SpriteMod=Sprite Mod;BedroomMod=Bedroom Mod;MonkeOS=Monke OS;MonkeSuite=Monke Suite" +
+            ";MonkeSuitePlus=Monke Suite;RainMonke=Rain Monke;ProMonkeMod=Monke Pro;pro_monke=Monke Pro;MonkePro=Monke Pro;monkevip=Monke Pro";
 
         public const string Menus =
             "Advantage;AGtag;Atmosphere's Dumb Menu;Azrial's Cool Menu;Boolonx;Charas;Cinnamon;Coal;Colossal Cheat Menu;Dorteo;Ghosted Doreto;E-Client;External.lol;" +
@@ -70,7 +109,18 @@ namespace FozzysModChecker
             ";Stitch Client;VortexNova;Visual.cc;Zorgers Menu;Major Fight;ADVPRIV;Slarksgt Glider Menu;Votoy;Moonlit;Jay Citne;Leyton's Menu;Cookir Menu" +
             ";Lunj Client;WinRar Menu;AMS Client;Elite Client;Fox Go;Blinked Next;Blackout Menu;Abufiheed's Menu;Saturn Client;Dead Court;Poltergeist" +
             ";Aurora Menu;Kaho Menu;Fuze Menu;Scythe Menu;Friz Mod;Joshua Mods;LibPaste Client;Liquid Menu;Readon's Menu;Idk Menu;Cube Client;Vip Mod Menu" +
-            ";Flake Menu;Unlock VIM;Nanadoesntcheat;Macro Menu";
+            ";Flake Menu;Unlock VIM;Nanadoesntcheat;Macro Menu" +
+            ";ii's Stupid Menu;ii's Stupid Template;Moon Panel;DOGE.LOL;Parrot.client;ShibaGT Genesis Reborn;GZZ6;LOL.client Lite;Axiom Standalone;Planci Template" +
+            ";Unn4meD Menu;Banana Menu;Chillz Basic Menu;Dunno Menu;Menu For Babies;Soak Cheat Menu;Andromeda Menu;Astra Client;Atlas Menu;AvX Template;BananaSleep's Menu" +
+            ";Brick Client;Canopy Menu;Chains Menu;Cheese Cheats;Chud Menu;Flow GTAG;Foxx Mod Menu;Galactic Mod Menu;Gamers Cheat Mod;gb2 Mod Menu;ggh Mod Menu;Grassy Client Reborn" +
+            ";Bread Client;Satansolone Menu;Virus11 Mod Menu;GTAG Watch Menu;Hex Template;Hyper X NXLT;Hyper Menu;ii Dumb Menu;Jungle Menu;Lemon's Cheat Panel;Luiki's Hard Mod Menu" +
+            ";Mango's Mods;Milax Menu;Minion Mods;Monke Mayhem;Monke Cheat Manager;Morphine Menu;MyDroneFlightModX;Nexus Lite Menu;Orbit Menu;Orex External;Overfall Temp" +
+            ";Phantom Menu;Photon Client GTAG;Planet Services;Primal Hand Menu;PSI Menu;redk1d's Mods;Rexon Menu;RK Shadow;RYNX Menu;MoonBuddies" +
+            ";ShibaGT Template;Shiba Template;Speed Slider;Storm Menu;Tag Aura;Titled Copies;u13.pub;Untitled Source;Violet Menu;Closet Cheats;GTAG Lua Executor" +
+            ";Anti Tag Cheat;Known System;No Mods Peeping;Project LSD;Invisible Monke;ii Reborn Quest;5modMenu;Nebula Gtag Mod;Hyper X Cheats;ShibaGT Gold Reborn;Fly GTAG" +
+            ";Tag Cheat Menu;Your Menu Name;Void.Client;Riftix;ii Reborn" +
+            ";Astolfo Menu;504Brandon Mini Cheats;IGOR Menu;Vanilla Mod Menu;FudgerzX Menu;Interskid Panel;Stupid Menu Reborn;Explicit Menu;R3 Menu;Elixir Menu;Mist Menu" +
+            ";Banana OS;Coke CosmetX;Raiju Injector;Metadata Mod;Monke Suite";
 
         public const string Mods =
             "Gorilla Pistol;The Gorilla Arsenal;AB Utils;Air Jump;Air Swim;Anarchy Casting;Antimute;Ape Aura;Argon;Argon Weather;Astra's NameTags;Auto Code Sender;Banana Dispenser;Better Computer Commands;" +
@@ -110,7 +160,30 @@ namespace FozzysModChecker
             ";Better Light;Totem Mod;Super Jump;MonkeDeck;TikTok Bubbles;Shop Index;Tilt Swapper;Gorilla Lovense;Liam's Casting Mod;Bring Back Bug Babies" +
             ";The World Machine;Wanderbot;Claude Checker;Deep Checker;Cheat Scan RIP;Rose Blocker;Overstocked;Lusid Pull Mod;Loud Mic Mod;Overlay TAG" +
             ";Gorilla Body;Open Body Tracking By Ivy;Kosmetics;Gorilla Kart;Gorilla Bowling;Gorilla Boxing;Profile Pictures;Soundboard Mod;Monke Soundboard" +
-            ";Voice Changer;Air Shock;Ybaloader;Monke Paint;Spotify Sync;Monke Discord;Cosmetic Trails;Stump Computer;Controller Pairing Mod";
+            ";Voice Changer;Air Shock;Ybaloader;Monke Paint;Spotify Sync;Monke Discord;Cosmetic Trails;Stump Computer;Controller Pairing Mod" +
+            ";Bad Graphics;Big And Small;Canopy Anti-Cheat;Cabbage Portrait;Crackmunky;Custom Balloons;Discord Notifs;Drug Tag;Elis Camera Mod;Elis Competitive Settings" +
+            ";Five Nights At Gorillas;Frogs Performance Helper;Generic Camera Mod;Goodbye Moon Monke;Gorilla Cam;Gorilla Chat Box;Gorilla Info;Gorilla Interface;Gorilla Jesus" +
+            ";Gorilla Legacy Advent Calendar;Gorilla Ragdoll;Gorilla Tag AI;Gorilla Tag Checker;Gorilla Tag Poop Mod;Gorilla Tag Replay Viewer;Gorilla Tag Spectator" +
+            ";Gorilla Time Changer;Gorilla Utilities;Gravity Monke;Green Monkeys Name Tag;Gtag Announcer;GTerminal;GT Name Tag;Info Menu GTAG;Melon OS;Minecraft Castle" +
+            ";Monke Bot;Monke Calculator;Monke Cosmetics;Monke Dimensions;Monke Map Loader;Monke Monster;Monke Paint Ball;Monke Power;Monke Swim;Monke Texture Changer" +
+            ";Ninyas Camera Mod;No Ambient;Orbit Checker;Original Player Model;Pass Through Leaderboard;PC Spectate;PokRD's Camera Mod;Random Textures;Realistic Temple Map" +
+            ";Seventy's Banana Fiend;Seventy's Blossom Killer;Shiny Rock Clicker;Shoulder Cam Remake;Skeleton Mod;Sky Monke;Spect X Camera;Tag Cheat Detector;The Frame Mod" +
+            ";This Mod Does Nothing;Hunt Watch Notifications;Liam's Camera Mod;Monke Mod Utils;Gorilla Soundboard;Gtag Walk Sim;Fortnite Emote Wheel;Water Fight;Gorilla Stats" +
+            ";Raise A Gorilla;Cube Monke;Go Play Gtag;Gorilla Pets;Gorilla Speech;Screen Info;Stump Mirror;Who Is Talking;Always Night;Clay Textures;Seventy's Camera Settings" +
+            ";Deez's Gorilla Media;Quit Gorilla Tag Now;Gorilla Avatar Catalog;Gorilla Board Customizer;Gorilla Pirate Representation;Gorilla Pronouns;Gorilla Shirts" +
+            ";Monke Phone;Platform Monke;Devv Mod;Gorilla FPV;Ranked GTAG;Gorilla Body Server;Basketball Mod;Raw Jumps;Custom COC;Force Safety Mode" +
+            ";Gorilla Earmuffs;Twisty;Easy Actions;Gorilla Media;Server Stats;Gorilla Server Stats;Gtag Pizza Sim;Nash No Gtag;Gorilla Cosmetics Mod;Bark;Computer++" +
+            ";Gorilla Trials;Gorilla Tag Lovense;GTag Female Model;Shitbucket Mod;LIV Camera Linux Fix;Gorilla Tag LIV;Lualt's Gtag Camera;Custom Sky Box Mod;Am I Playing GTAG" +
+            ";Summer In Australia;Gorilla Tag Ghost Entity;Custom Grabbable Mod;No Gtag Mod;Canyon Windswept;Pixel Bark;Walk Sim;Action Monke;Gorilla Chess;Gorilla Tag Twitch Integration" +
+            ";Grapple Monke;Edit Arm Length;Friday Night Taggin;Join Private Lobby;Forever Silence;Shine GTAG;Mega Real Optimizer V1;Fps Counter;Kult's Ball;Custom Cosmetics" +
+            ";Clear Mic REMASTER;Gorilla UI;High Field Of View Cam;Walk Simulator;TMPLoader;Dynamic Soundscapes;Upside Down Monke;No Gravity;Azerilla's Body Tracking Mod (ABM)" +
+            ";Better Boards;Old Mirror;FPC Toggle;Random Kick;Gorilla Watch;Gravity Thingy;Nachts FOV;Sandstorm Anti Crash;Prop Wardrobe;PCGT;GTag Camera Mod;Top Maps" +
+            ";Easy Ping;Unneeded Info;Sphere Buddy;Bible Verses;Bible Verse;Very Low Grav;Too Much Info;Gorilla Close Sounds;Gorilla Go Fast;Hit Boxes;LMS Music;Rebug" +
+            ";QoL Tags;Are You Bored;Grav Grongle;Fancy Nametags;Is This A Loop;Knife Holdable;PC Button Click;Skip TOS;Cursed Forms;Remove Leaves;Monke Mod List;Banana Hook Lib" +
+            ";Random Sound;Stream Overlays V2;Wher Gravity Goe;Breath Mod;Delay Quit;Oculus Report Menu" +
+            ";Krep Mod Checker;Wes Checker;Plakos Mod Checker;DTASLOI;Boy Do I Love Information;Gorilla Music Pad;Music Board;Old City;Wide FOV;Witch Lobby;Utilla Button Hider" +
+            ";Queuetilla;Monke Watch;Gorilla Unlocker;Sub Count Plugin;Anti Modded Crash;APreds UI;Info Pages;Shush All;GT Bubbler;Gorilla OS;Seralyth Lighting;Dynamic Bone Importer" +
+            ";Monke Notification Lib;GTLegacy Prehistoric;Graze Health System;Dee Tags;Gorilla Cinema;Steam Auth On Oculus;Gorilla Craft;Room GUI";
 
         static readonly string[] Tails = { "modmenu", "menu", "client", "user", "paid", "free", "version", "enabled", "mod" };
 
@@ -200,25 +273,8 @@ namespace FozzysModChecker
 
     public static class CounterText
     {
-        public static string Line(int people)
-        {
-            return people == 1 ? "1 person is using it right now" : people.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " people are using it right now";
-        }
-
-        public static string Address(string set, string home)
-        {
-            string s = string.IsNullOrWhiteSpace(set) ? home : set.Trim();
-            Uri u;
-            if (!Uri.TryCreate(s, UriKind.Absolute, out u)) return null;
-            return u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp && u.IsLoopback ? u.AbsoluteUri : null;
-        }
-
-        public static bool Read(string answer, out int count)
-        {
-            count = 0;
-            return answer != null && answer.Length <= 16
-                && int.TryParse(answer.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out count)
-                && count >= 1 && count <= 10000000;
-        }
+        static string Number(int n) { return n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
+        public static string Line(int people) { return people == 1 ? "1 person online" : Number(people) + " people online"; }
+        public static string Short(int people) { return Number(people) + " online"; }
     }
 }

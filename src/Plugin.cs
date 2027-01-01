@@ -8,13 +8,13 @@ using UnityEngine;
 
 namespace FozzysModChecker
 {
-    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.4")]
+    [BepInPlugin("com.fozzy.modchecker", "Fozzys Mod Checker", "2.4.5")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> NameTags, Alerts, Gun, AutoEvidence, MotionChecks, Sounds, SidePanel, Mini, AccountDates, CamAtComputer, CamLevel, CamTall, PurpleSigns, UpdateBoard, UserCounter;
-        internal static ConfigEntry<string> MenuButton, Theme, Shader, MenuHold, Discord, CounterUrl, DetectorsOff;
-        internal static ConfigEntry<float> GunPitch, MenuTilt, PalmTilt, MenuSize, CamFov, CamNear, CamVoice;
+        internal static ConfigEntry<bool> NameTags, Alerts, Gun, AutoEvidence, MotionChecks, Sounds, SidePanel, Mini, AccountDates, CamAtComputer, CamLevel, CamTall, CamFollow, PurpleSigns, UpdateBoard, UserCounter;
+        internal static ConfigEntry<string> MenuButton, Theme, Shader, MenuHold, Discord, DetectorsOff;
+        internal static ConfigEntry<float> GunPitch, MenuTilt, PalmTilt, MenuSize, CamFov, CamNear, CamVoice, CamDistance;
         internal static ConfigEntry<int> CamSmooth, CamHeight, CamFps;
         internal const string HoldInPalm = "In your palm", HoldFloat = "Floating";
         const string BuiltInInvite = "discord.gg/C9UBPk4Qkm";
@@ -63,14 +63,15 @@ namespace FozzysModChecker
             CamAtComputer = Config.Bind("Camera", "WaitAtComputer", true, "The camera is next to the computer when the game starts.");
             CamLevel = Config.Bind("Camera", "LevelHorizon", false, "Keep the picture straight when your hand or head tilts.");
             CamTall = Config.Bind("Camera", "TallVideo", false, "Upright 9:16 pictures and videos for phones.");
+            CamFollow = Config.Bind("Camera", "FollowMe", false, "The camera floats along with you when you let go of it.");
+            CamDistance = Config.Bind("Camera", "Distance", 2.2f, "How far away the third person view is.");
             CamHeight = Config.Bind("Camera", "Height", 720, "720 or 1080.");
             CamFps = Config.Bind("Camera", "FPS", 30, "30 or 60.");
             CamVoice = Config.Bind("Camera", "MyVoice", 1.5f, "How loud your own voice is in your videos. 0 leaves it out.");
             PurpleSigns = Config.Bind("Features", "ThemeSigns", true, "Paint the screens and signs in your theme color.");
             UpdateBoard = Config.Bind("Features", "UpdateBoard", true, "Show the thank you message on the update board.");
             Discord = Config.Bind("Features", "Discord", "", "A different Discord invite for the menu and the update board. Empty uses the built-in one.");
-            UserCounter = Config.Bind("Features", "UserCounter", true, "Count this copy in the live number on the update board. Sends one random code that changes every start, nothing about you or your account.");
-            CounterUrl = Config.Bind("Features", "CounterUrl", "", "Web address of the live counter. Empty uses the built-in one.");
+            UserCounter = Config.Bind("Features", "UserCounter", true, "Count this copy in the live number on the update board and the menu. Sends one random code that changes every start, nothing about you or your account.");
             Sounds = Config.Bind("Features", "Sounds", true, "The game's own button sounds when a menu button is touched.");
             NameTags = Config.Bind("Features", "NameTags", true, "Name, FPS and platform above every player.");
             Alerts = Config.Bind("Features", "Alerts", true, "Pop-up when a player is detected.");
@@ -178,7 +179,7 @@ namespace FozzysModChecker
         [BeforeRenderOrder(32000)]
         void Late() { if (ready && GorillaTagger.hasInstance && Camera.main != null) Safe("Hold", Pages.Hold); }
 
-        void OnApplicationQuit() { if (File.Exists(Plugin.StartupMarker)) File.Delete(Plugin.StartupMarker); if (Cam != null) Cam.StopRecording(4000); }
+        void OnApplicationQuit() { if (File.Exists(Plugin.StartupMarker)) File.Delete(Plugin.StartupMarker); if (Cam != null) Cam.StopRecording(4000); var bye = new System.Threading.Thread(Counter.Leave) { IsBackground = true }; bye.Start(); bye.Join(1000); }
 
         [System.Diagnostics.Conditional("SELFTEST")]
         void StartTests()

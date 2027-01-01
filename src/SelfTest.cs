@@ -247,6 +247,26 @@ namespace FozzysModChecker
             c.Lobby.Present.Clear(); Plugin.MotionChecks.Value = true; log.LogInfo("LOOK done");
         }
 
+        static IEnumerator CamLook(Checker c, BepInEx.Logging.ManualLogSource log)
+        {
+            yield return Flat(c); var hm = Camera.main.transform; Quaternion level = Quaternion.LookRotation(Vector3.ProjectOnPlane(hm.forward, Vector3.up)); Vector3 h0 = hm.position;
+            rt = new RenderTexture(1600, 1200, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var go = new GameObject("TestEye"); eye = go.AddComponent<Camera>(); eye.enabled = false; eye.targetTexture = rt; eye.fieldOfView = 50; eye.nearClipPlane = 0.02f; eye.stereoTargetEye = StereoTargetEyeMask.None; eye.cullingMask = Camera.main.cullingMask & ~(1 << 22) & ~(1 << 5);
+            go.AddComponent<UniversalAdditionalCameraData>().allowXRRendering = false; HideOthers(); Plugin.Theme.Value = "Blossom"; Plugin.CamFollow.Value = false; Plugin.CamTall.Value = false;
+            if (!c.Cam.Shown) c.Cam.Show(); var m = GameObject.Find("FozzyCamera").transform; m.position = h0 + level * new Vector3(0, -0.02f, 0.9f); m.rotation = level; c.Cam.TestIgnoreView = true;
+            c.Cam.TestPress("SELFIE"); yield return new WaitForSeconds(0.7f); yield return Shot(m, "s1-selfie", 0, 0, 0.44f, Vector3.zero); yield return Shot(m, "s2-side", 28, 12, 0.5f, Vector3.zero);
+            c.Cam.TestPress("THIRD PERSON"); yield return new WaitForSeconds(1f); yield return Shot(m, "s3-third", 0, 0, 0.44f, Vector3.zero);
+            c.Cam.TestPress("DRONE"); yield return new WaitForSeconds(0.6f); yield return Shot(m, "s4-drone", 0, 0, 0.44f, Vector3.zero);
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "s5-more", 0, 0, 0.44f, Vector3.zero);
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "s6-more2", 0, 0, 0.44f, Vector3.zero);
+            c.Cam.TestPress("MORE"); c.Cam.TestPress("MORE"); c.Cam.TestPress("FIRST PERSON"); c.Cam.TestPress("RECORD"); yield return new WaitForSeconds(1.2f); yield return Shot(m, "s7-rec", 0, 0, 0.44f, Vector3.zero); c.Cam.TestPress("STOP");
+            c.Cam.TestPress("SELFIE"); Plugin.CamFollow.Value = true; Vector3 was = m.position; m.position = h0 + level * new Vector3(0.3f, 0.1f, 4f); float far = Vector3.Distance(m.position, hm.position); yield return new WaitForSeconds(2.5f); log.LogInfo("LOOK follow: from " + far.ToString("0.00") + " to " + Vector3.Distance(m.position, hm.position).ToString("0.00") + " m, facing " + Vector3.Angle(m.forward, m.position - hm.position).ToString("0") + " degrees off"); Plugin.CamFollow.Value = false;
+            log.LogInfo("LOOK " + c.Cam.Message + ", online: " + c.Counter.Line + ", " + c.Counter.Problem);
+            Hand = new GameObject("TestHand").transform; Hand.position = h0 + level * new Vector3(-0.20f, -0.22f, 0.45f); Hand.rotation = level; var me = GorillaTagger.Instance.offlineVRRig; var other = new GameObject("TestHandR").transform; other.position = h0 + level * new Vector3(0.3f, -0.45f, 0.15f); me.leftHand.overrideTarget = Hand; me.rightHand.overrideTarget = other; m.position = h0 - Vector3.up * 3f; c.View.Show(true); c.Pages.TestGo("Settings"); yield return new WaitForSeconds(0.8f); eye.fieldOfView = 46; yield return Shot(c.View.Root.transform, "s8-menu", 0, 0, 0.44f, Vector3.right * 0.03f); c.View.Show(false);
+            if (c.Signs.Board != null) yield return Shot(c.Signs.Board, "s9-board", 0, 0, 1.7f / c.Signs.Board.lossyScale.x, Vector3.up * 130 + Vector3.right * 60);
+            log.LogInfo("LOOK done");
+        }
+
         static IEnumerator Look(Checker c, BepInEx.Logging.ManualLogSource log)
         {
             c.StartCoroutine(GiveUp());
@@ -258,6 +278,7 @@ namespace FozzysModChecker
                 foreach (bool on in new[] { true, false }) { if (!on) c.Cam.GameView(); yield return new WaitForSeconds(0.5f); int q = 0; float q0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - q0 < 2.5f) { q++; yield return null; } log.LogInfo("LOOK frames a second with camera on PC " + on + ": " + (q / 2.5f).ToString("0")); }
                 log.LogInfo("LOOK done"); yield break;
             }
+            if (Environment.GetEnvironmentVariable("FOZZY_LOOK") == "cam") { yield return CamLook(c, log); yield break; }
             if (Environment.GetEnvironmentVariable("FOZZY_LOOK") == "tags") { yield return Tags(c, log); yield break; }
             yield return Flat(c);
             var me = GorillaTagger.Instance.offlineVRRig; var hm = Camera.main.transform; Quaternion level = Quaternion.LookRotation(Vector3.ProjectOnPlane(hm.forward, Vector3.up)); Vector3 h0 = hm.position;
@@ -278,7 +299,7 @@ namespace FozzysModChecker
                 foreach (var hit in Physics.OverlapBox(iv.position, new Vector3(0.12f, 0.06f, 0.005f), iv.rotation)) log.LogInfo("LOOK touching " + hit.name);
                 c.Signs.TestTip = iv.position - iv.forward * 0.2f; yield return null; yield return null; c.Signs.TestTip = iv.position; yield return null; yield return null; log.LogInfo("LOOK board button pressed " + Plugin.JustOpened); c.Signs.TestTip = null; yield return Shot(iv, "l2-button", 0, 0, 0.8f, Vector3.zero); }
             if (!c.Cam.Shown) c.Cam.Show(); var m = GameObject.Find("FozzyCamera").transform; log.LogInfo("LOOK live at start " + c.Cam.Live);
-            m.position = h0 + level * new Vector3(0, -0.02f, 0.9f); m.rotation = level; c.Cam.TestIgnoreView = true; yield return new WaitForSeconds(0.4f); eye.fieldOfView = 50; yield return Shot(m, "l3-tablet", 0, 0, 0.44f, Vector3.zero); Plugin.CamTall.Value = false; c.Cam.TestPress("MISC"); yield return new WaitForSeconds(0.5f); yield return Shot(m, "l3-tablet2", 0, 0, 0.44f, Vector3.zero);
+            m.position = h0 + level * new Vector3(0, -0.02f, 0.9f); m.rotation = level; c.Cam.TestIgnoreView = true; yield return new WaitForSeconds(0.4f); eye.fieldOfView = 50; yield return Shot(m, "l3-tablet", 0, 0, 0.44f, Vector3.zero); Plugin.CamTall.Value = false; c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.5f); yield return Shot(m, "l3-tablet2", 0, 0, 0.44f, Vector3.zero);
             c.Cam.TestPress("SELFIE"); log.LogInfo("LOOK selfie " + c.Cam.IsSelfie + ", on PC " + c.Cam.Live); yield return Snap("l4-selfie");
             c.Cam.TestTab(); c.Cam.Use(CameraMod.Shot.FirstPerson); yield return Snap("l5-first"); c.Cam.Use(CameraMod.Shot.ThirdPerson); c.Cam.TestWindow.TestMore(true); yield return Snap("l6-third"); c.Cam.TestWindow.TestMore(false);
             c.Cam.Use(CameraMod.Shot.Follow); yield return Snap("l7-follow"); c.Cam.Use(CameraMod.Shot.Spectate); c.Cam.StartTest(); yield return Snap("l8-spectate-rec"); c.Cam.StopRecording(0);
@@ -507,8 +528,8 @@ namespace FozzysModChecker
             Hand.position = h0 + level * new Vector3(-0.20f, -0.22f, 0.45f); other.position = h0 + level * new Vector3(0.25f, -0.4f, 0.2f);
             if (!c.Cam.Shown) c.Cam.Show(); c.Cam.TestIgnoreView = true; var cam = GameObject.Find("FozzyCameraView").GetComponent<Camera>(); var m = GameObject.Find("FozzyCamera").transform;
             m.position = h0 + level * new Vector3(0, 0, 0.9f); m.rotation = level; yield return new WaitForSeconds(0.3f);
-            c.Cam.TestPress("MISC"); yield return new WaitForSeconds(0.3f); c.Cam.TestPress("MISC 2"); yield return new WaitForSeconds(0.4f); eye.fieldOfView = 50; yield return Shot(m, "n4-misc2", 0, 0, 0.42f, Vector3.zero);
-            c.Cam.TestPress("MISC 3"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "n5-misc3", 0, 0, 0.42f, Vector3.zero); c.Cam.TestPress("BACK");
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.3f); c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); eye.fieldOfView = 50; yield return Shot(m, "n4-misc2", 0, 0, 0.42f, Vector3.zero);
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "n5-misc3", 0, 0, 0.42f, Vector3.zero); c.Cam.TestPress("MORE");
             Plugin.CamLevel.Value = false; m.rotation = level * Quaternion.Euler(0, 0, 30); yield return new WaitForSeconds(2.2f); float r1 = Mathf.DeltaAngle(0, cam.transform.eulerAngles.z); Plugin.CamLevel.Value = true; yield return new WaitForSeconds(2.2f); float r2 = Mathf.DeltaAngle(0, cam.transform.eulerAngles.z); Plugin.CamLevel.Value = false; m.rotation = level;
             log.LogInfo("NEW camera tilted 30: picture tilt " + r1.ToString("0") + ", with level horizon " + r2.ToString("0"));
             c.Cam.Use(CameraMod.Shot.Orbit); yield return new WaitForSeconds(1f); Vector3 g1 = cam.transform.position - h0; yield return new WaitForSeconds(1f); Vector3 g2 = cam.transform.position - h0; g1.y = g2.y = 0; log.LogInfo("NEW orbit turned " + Vector3.Angle(g1, g2).ToString("0") + " degrees in a second, distance " + g2.magnitude.ToString("0.0"));
@@ -637,8 +658,8 @@ namespace FozzysModChecker
             m.position = hm.position + level * new Vector3(0, 0, 1.1f); m.rotation = level;
             yield return new WaitForSeconds(0.4f);
             yield return Shot(m, "c1-camera", 0, 0, 0.5f, Vector3.zero); yield return Shot(m, "c2-camera-angle", 28, 12, 0.5f, Vector3.zero); yield return Shot(m, "c3-camera-back", 200, 10, 0.5f, Vector3.zero);
-            c.Cam.TestPress("MISC"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "c4-misc", 0, 0, 0.42f, Vector3.zero);
-            c.Cam.TestPress("MISC 2"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "c5-misc2", 0, 0, 0.42f, Vector3.zero); c.Cam.TestPress("BACK");
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "c4-misc", 0, 0, 0.42f, Vector3.zero);
+            c.Cam.TestPress("MORE"); yield return new WaitForSeconds(0.4f); yield return Shot(m, "c5-misc2", 0, 0, 0.42f, Vector3.zero); c.Cam.TestPress("MORE");
             foreach (CameraMod.Shot s in Enum.GetValues(typeof(CameraMod.Shot)))
             {
                 c.Cam.Use(s); if (s == CameraMod.Shot.Spectate) c.Cam.ToggleGreen();

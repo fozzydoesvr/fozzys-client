@@ -185,6 +185,7 @@ namespace FozzysModChecker
                     slots = 2;
                     text = "<size=125%>" + sig.DetectorCount + " detectors</size>\nDetects " + sig.ModCount + " mods and menus\n" + (sig.Count + sig.IdCount) + " tags, " + (sig.NameCount + sig.WordCount) + " names\n"
                         + sig.MessageCount + " messages, " + Signatures.Checks.Length + " checks\n" + ActionReader.Actions.Length + " game actions watched";
+                    rows.Add(new Row("People online now", c.Counter.Short, Plugin.UserCounter.Value ? Ui.Green : Ui.Red, () => Plugin.UserCounter.Value = !Plugin.UserCounter.Value));
                     rows.Add(Do("Join the Discord", Plugin.JustOpened ? "Opened on your PC" : "Opens on your PC", Plugin.OpenInvite));
                     rows.Add(Do("Detectors", (Watch.All.Length - Watch.OffCount) + " of " + Watch.All.Length + " on", () => Go("Detectors")));
                     rows.Add(Toggle("Name tags", Plugin.NameTags));
